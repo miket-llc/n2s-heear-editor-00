@@ -1,0 +1,945 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HEEAR Editor — OC Editor Mockup (v2)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg-void: #080c14;
+    --bg-surface: #0d1117;
+    --bg-panel: #121820;
+    --bg-elevated: #1a2231;
+    --bg-hover: #1e2a3a;
+    --bg-active: #243044;
+
+    --accent: #38bdf8;
+    --accent-dim: #1d4f7a;
+    --accent-glow: rgba(56, 189, 248, 0.08);
+    --accent-border: rgba(56, 189, 248, 0.15);
+
+    --violet: #a78bfa;
+    --violet-dim: rgba(167, 139, 250, 0.12);
+    --emerald: #34d399;
+    --emerald-dim: rgba(52, 211, 153, 0.12);
+    --amber: #fbbf24;
+    --amber-dim: rgba(251, 191, 36, 0.10);
+    --rose: #fb7185;
+    --rose-dim: rgba(251, 113, 133, 0.10);
+    --rose-border: rgba(251, 113, 133, 0.25);
+
+    --text-primary: #e2e8f0;
+    --text-secondary: #94a3b8;
+    --text-muted: #64748b;
+    --text-ghost: #475569;
+    --text-inverse: #0d1117;
+
+    --border: rgba(148, 163, 184, 0.08);
+    --border-focus: rgba(56, 189, 248, 0.4);
+
+    --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-mono: 'JetBrains Mono', 'SF Mono', monospace;
+
+    --space-xs: 4px;
+    --space-sm: 8px;
+    --space-md: 12px;
+    --space-lg: 16px;
+    --space-xl: 24px;
+    --space-2xl: 32px;
+
+    --radius-sm: 4px;
+    --radius-md: 6px;
+    --radius-lg: 8px;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: var(--font-sans);
+    background: var(--bg-void);
+    color: var(--text-primary);
+    height: 100vh;
+    overflow: hidden;
+    font-size: 13px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .app {
+    display: grid;
+    grid-template-columns: 300px 1fr;
+    grid-template-rows: 48px 1fr;
+    height: 100vh;
+  }
+
+  /* ─── Top bar ─── */
+  .topbar {
+    grid-column: 1 / -1;
+    background: var(--bg-surface);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    padding: 0 var(--space-lg);
+    gap: var(--space-lg);
+  }
+
+  .topbar-logo {
+    font-weight: 700; font-size: 14px;
+    letter-spacing: 0.5px;
+    color: var(--accent);
+    font-family: var(--font-mono);
+  }
+  .topbar-logo span { color: var(--text-muted); font-weight: 400; }
+
+  .breadcrumb {
+    display: flex; align-items: center;
+    gap: var(--space-sm); color: var(--text-muted); font-size: 12px;
+  }
+  .breadcrumb-item { color: var(--text-secondary); cursor: pointer; transition: color 0.15s; }
+  .breadcrumb-item:hover { color: var(--text-primary); }
+  .breadcrumb-sep { color: var(--text-ghost); font-size: 10px; }
+  .breadcrumb-current { color: var(--accent); font-weight: 500; }
+
+  .topbar-spacer { flex: 1; }
+
+  .topbar-user {
+    display: flex; align-items: center;
+    gap: var(--space-sm); color: var(--text-secondary); font-size: 12px;
+  }
+  .avatar {
+    width: 28px; height: 28px; border-radius: 50%;
+    background: var(--accent-dim); border: 1px solid var(--accent-border);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 11px; font-weight: 600; color: var(--accent);
+  }
+
+  /* ═══════════════════════════════════════════════════════
+     NAVIGATOR — Now with mode toggle
+     ═══════════════════════════════════════════════════════ */
+  .navigator {
+    background: var(--bg-surface);
+    border-right: 1px solid var(--border);
+    display: flex; flex-direction: column; overflow: hidden;
+  }
+
+  /* Mode toggle: My Queue / Hierarchy */
+  .nav-modes {
+    display: flex;
+    border-bottom: 1px solid var(--border);
+  }
+  .nav-mode {
+    flex: 1;
+    padding: 10px 0;
+    text-align: center;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.3px;
+    color: var(--text-ghost);
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+    transition: all 0.15s;
+  }
+  .nav-mode:hover { color: var(--text-secondary); }
+  .nav-mode.active {
+    color: var(--accent);
+    border-bottom-color: var(--accent);
+  }
+
+  .nav-header {
+    padding: var(--space-md) var(--space-lg);
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; gap: var(--space-sm);
+  }
+  .nav-search {
+    flex: 1;
+    background: var(--bg-elevated); border: 1px solid var(--border);
+    border-radius: var(--radius-md); padding: 6px var(--space-md);
+    color: var(--text-primary); font-size: 12px; font-family: var(--font-sans);
+    outline: none; transition: border-color 0.15s;
+  }
+  .nav-search:focus { border-color: var(--border-focus); }
+  .nav-search::placeholder { color: var(--text-ghost); }
+
+  .nav-content {
+    flex: 1; overflow-y: auto; padding: var(--space-sm) 0;
+  }
+  .nav-content::-webkit-scrollbar { width: 4px; }
+  .nav-content::-webkit-scrollbar-track { background: transparent; }
+  .nav-content::-webkit-scrollbar-thumb { background: var(--bg-hover); border-radius: 2px; }
+
+  /* ─── Queue items ─── */
+  .queue-section-label {
+    padding: var(--space-md) var(--space-lg) var(--space-xs);
+    font-size: 9px; font-weight: 600;
+    letter-spacing: 1px; text-transform: uppercase;
+    color: var(--text-ghost);
+    display: flex; align-items: center; gap: var(--space-sm);
+  }
+  .queue-section-label::after {
+    content: ''; flex: 1; height: 1px; background: var(--border);
+  }
+  .queue-section-count {
+    font-family: var(--font-mono);
+    font-size: 10px;
+  }
+
+  .queue-item {
+    display: flex; flex-direction: column;
+    padding: var(--space-md) var(--space-lg);
+    cursor: pointer; transition: background 0.1s;
+    position: relative; gap: 3px;
+    border-left: 3px solid transparent;
+  }
+  .queue-item:hover { background: var(--bg-hover); }
+  .queue-item.active {
+    background: var(--accent-glow);
+    border-left-color: var(--accent);
+  }
+  .queue-item.has-flags { border-left-color: var(--rose); }
+  .queue-item.has-flags.active { border-left-color: var(--accent); }
+
+  .queue-item-title {
+    font-size: 12px; font-weight: 500; color: var(--text-primary);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .queue-item-context {
+    font-size: 10px; color: var(--text-ghost);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .queue-item-meta {
+    display: flex; align-items: center; gap: var(--space-sm);
+    margin-top: 2px;
+  }
+
+  .queue-progress {
+    height: 3px; width: 80px; background: var(--bg-elevated);
+    border-radius: 2px; overflow: hidden; flex-shrink: 0;
+  }
+  .queue-progress-fill {
+    height: 100%; border-radius: 2px;
+  }
+  .fill-low { background: var(--amber); }
+  .fill-mid { background: var(--accent); }
+  .fill-high { background: var(--emerald); }
+
+  .queue-pct {
+    font-size: 10px; font-family: var(--font-mono); color: var(--text-ghost);
+  }
+  .queue-flags {
+    font-size: 10px; font-family: var(--font-mono); color: var(--rose);
+    display: flex; align-items: center; gap: 2px;
+  }
+  .queue-flag-dot {
+    width: 5px; height: 5px; border-radius: 50%; background: var(--rose);
+  }
+
+  .queue-resume {
+    margin: var(--space-sm) var(--space-lg) var(--space-md);
+    padding: 6px var(--space-md);
+    background: var(--accent-glow);
+    border: 1px solid var(--accent-border);
+    border-radius: var(--radius-md);
+    font-size: 11px; font-weight: 500; color: var(--accent);
+    text-align: center; cursor: pointer; transition: all 0.15s;
+  }
+  .queue-resume:hover { background: rgba(56, 189, 248, 0.12); }
+
+  /* ─── Hierarchy mode (secondary, toggled) ─── */
+  .tree-item {
+    display: flex; align-items: center;
+    padding: 5px var(--space-lg); cursor: pointer;
+    transition: background 0.1s; gap: var(--space-sm); position: relative;
+  }
+  .tree-item:hover { background: var(--bg-hover); }
+
+  .tree-chevron {
+    width: 16px; height: 16px; flex-shrink: 0;
+    color: var(--text-ghost); font-size: 10px;
+    display: flex; align-items: center; justify-content: center;
+    transition: transform 0.2s ease;
+  }
+  .tree-chevron.open { transform: rotate(90deg); }
+
+  .tree-badge {
+    font-size: 9px; font-weight: 600; font-family: var(--font-mono);
+    padding: 1px 5px; border-radius: 3px; letter-spacing: 0.3px; flex-shrink: 0;
+  }
+  .badge-vs { background: rgba(56, 189, 248, 0.12); color: var(--accent); }
+  .badge-bc { background: var(--violet-dim); color: var(--violet); }
+  .badge-oc { background: var(--emerald-dim); color: var(--emerald); }
+  .badge-bp { background: var(--amber-dim); color: var(--amber); }
+
+  .tree-label {
+    font-size: 12px; color: var(--text-secondary);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1;
+  }
+  .tree-count {
+    font-size: 10px; color: var(--text-ghost); font-family: var(--font-mono); flex-shrink: 0;
+  }
+
+  /* ═══════════════════════════════════════════════════════
+     EDITOR PANEL
+     ═══════════════════════════════════════════════════════ */
+  .editor {
+    background: var(--bg-panel);
+    overflow-y: auto; padding: var(--space-2xl);
+  }
+  .editor::-webkit-scrollbar { width: 6px; }
+  .editor::-webkit-scrollbar-track { background: transparent; }
+  .editor::-webkit-scrollbar-thumb { background: var(--bg-hover); border-radius: 3px; }
+
+  .oc-header { margin-bottom: var(--space-xl); }
+  .oc-header-top {
+    display: flex; align-items: center; gap: var(--space-md); margin-bottom: var(--space-sm);
+  }
+  .oc-id {
+    font-family: var(--font-mono); font-size: 11px; color: var(--text-ghost);
+    background: var(--bg-elevated); padding: 2px 8px; border-radius: var(--radius-sm); letter-spacing: 0.3px;
+  }
+  .oc-status {
+    font-size: 10px; font-weight: 600; padding: 2px 8px;
+    border-radius: 10px; letter-spacing: 0.3px; text-transform: uppercase;
+  }
+  .status-in-review { background: rgba(56, 189, 248, 0.12); color: var(--accent); }
+
+  /* Review progress bar in header */
+  .oc-review-summary {
+    display: flex; align-items: center; gap: var(--space-md);
+    margin-top: var(--space-sm);
+  }
+  .review-bar {
+    display: flex; height: 6px; border-radius: 3px; overflow: hidden;
+    flex: 1; max-width: 320px; background: var(--bg-elevated);
+  }
+  .review-bar-seg { height: 100%; transition: width 0.4s ease; }
+  .seg-confirmed { background: var(--emerald); }
+  .seg-flagged { background: var(--rose); }
+  .seg-unreviewed { background: var(--bg-active); }
+
+  .review-legend {
+    display: flex; gap: var(--space-md); font-size: 10px;
+  }
+  .legend-item {
+    display: flex; align-items: center; gap: 4px; color: var(--text-ghost);
+  }
+  .legend-dot {
+    width: 6px; height: 6px; border-radius: 50%;
+  }
+  .legend-dot.confirmed { background: var(--emerald); }
+  .legend-dot.flagged { background: var(--rose); }
+  .legend-dot.unreviewed { background: var(--text-ghost); }
+
+  .oc-title {
+    font-size: 24px; font-weight: 700;
+    color: var(--text-primary); line-height: 1.3; letter-spacing: -0.3px;
+  }
+
+  /* ─── Lineage (approved — unchanged from v1) ─── */
+  .lineage {
+    margin: var(--space-lg) 0 var(--space-xl);
+    padding: var(--space-lg) var(--space-xl);
+    background: linear-gradient(135deg, rgba(56,189,248,0.04) 0%, rgba(167,139,250,0.03) 50%, rgba(52,211,153,0.03) 100%);
+    border: 1px solid var(--border); border-left: 2px solid var(--accent);
+    border-radius: 0 var(--radius-lg) var(--radius-lg) 0;
+    position: relative; overflow: hidden;
+  }
+  .lineage::before {
+    content: ''; position: absolute; top: -20px; left: -20px;
+    width: 80px; height: 80px;
+    background: radial-gradient(circle, rgba(56,189,248,0.06) 0%, transparent 70%);
+    pointer-events: none;
+  }
+  .lineage-title {
+    font-size: 9px; font-weight: 600; letter-spacing: 1.2px; text-transform: uppercase;
+    color: var(--text-ghost); margin-bottom: var(--space-md);
+    display: flex; align-items: center; gap: var(--space-sm);
+  }
+  .lineage-title::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+  .lineage-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: var(--space-lg); }
+  .lineage-item { display: flex; flex-direction: column; gap: 2px; }
+  .lineage-label {
+    font-size: 10px; font-weight: 500; letter-spacing: 0.3px;
+    display: flex; align-items: center; gap: 6px;
+  }
+  .lineage-label.heear2 { color: var(--accent); }
+  .lineage-label.product { color: var(--violet); }
+  .lineage-label.educause { color: var(--emerald); }
+  .lineage-dot { width: 5px; height: 5px; border-radius: 50%; flex-shrink: 0; }
+  .lineage-dot.heear2 { background: var(--accent); }
+  .lineage-dot.product { background: var(--violet); }
+  .lineage-dot.educause { background: var(--emerald); }
+  .lineage-value { font-size: 13px; font-weight: 400; color: var(--text-secondary); padding-left: 11px; }
+
+  /* ─── Stats strip ─── */
+  .stats-strip {
+    display: flex; gap: var(--space-xl);
+    padding: var(--space-lg) 0; margin-bottom: var(--space-lg);
+    border-bottom: 1px solid var(--border);
+  }
+  .stat-item { display: flex; flex-direction: column; gap: 2px; }
+  .stat-value {
+    font-size: 20px; font-weight: 700; font-family: var(--font-mono);
+    color: var(--text-primary); letter-spacing: -0.5px;
+  }
+  .stat-label { font-size: 10px; color: var(--text-ghost); letter-spacing: 0.3px; }
+
+  /* ─── Editor tabs with review state dots ─── */
+  .editor-tabs {
+    display: flex; gap: 0;
+    border-bottom: 1px solid var(--border); margin-bottom: var(--space-xl);
+  }
+  .tab {
+    padding: var(--space-md) var(--space-lg);
+    font-size: 12px; font-weight: 500; color: var(--text-muted);
+    cursor: pointer; border-bottom: 2px solid transparent;
+    transition: all 0.15s; position: relative;
+    display: flex; align-items: center; gap: 6px;
+  }
+  .tab:hover { color: var(--text-secondary); }
+  .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+  .tab-count { font-family: var(--font-mono); font-size: 10px; color: var(--text-ghost); }
+
+  /* Review state dot on tabs */
+  .tab-state {
+    width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0;
+  }
+  .tab-state.confirmed { background: var(--emerald); }
+  .tab-state.flagged { background: var(--rose); }
+  .tab-state.unreviewed { background: var(--text-ghost); opacity: 0.5; }
+
+  /* ═══════════════════════════════════════════════════════
+     CONTENT STATE — Field-level review indicators
+     ═══════════════════════════════════════════════════════ */
+  .content-block {
+    margin-bottom: var(--space-xl);
+    border-left: 3px solid transparent;
+    padding-left: var(--space-lg);
+    position: relative;
+  }
+  .content-block.state-unreviewed { border-left-color: var(--text-ghost); }
+  .content-block.state-confirmed  { border-left-color: var(--emerald); }
+  .content-block.state-flagged    { border-left-color: var(--rose); }
+
+  .content-block-header {
+    display: flex; align-items: center; gap: var(--space-sm);
+    margin-bottom: var(--space-md);
+  }
+
+  .section-label {
+    font-size: 10px; font-weight: 600; letter-spacing: 0.8px;
+    text-transform: uppercase; color: var(--text-ghost);
+  }
+
+  /* State chip — sits next to section label */
+  .state-chip {
+    font-size: 9px; font-weight: 600; letter-spacing: 0.3px;
+    padding: 1px 7px; border-radius: 10px; text-transform: uppercase;
+  }
+  .state-chip.unreviewed { background: rgba(100, 116, 139, 0.15); color: var(--text-ghost); }
+  .state-chip.confirmed  { background: var(--emerald-dim); color: var(--emerald); }
+  .state-chip.flagged    { background: var(--rose-dim); color: var(--rose); }
+
+  /* State actions — confirm/flag buttons appear on hover */
+  .state-actions {
+    margin-left: auto;
+    display: flex; gap: var(--space-xs);
+    opacity: 0; transition: opacity 0.15s;
+  }
+  .content-block:hover .state-actions { opacity: 1; }
+  .state-btn {
+    font-size: 10px; font-weight: 500; padding: 2px 8px;
+    border-radius: var(--radius-sm); cursor: pointer;
+    border: 1px solid var(--border); background: transparent;
+    color: var(--text-muted); font-family: var(--font-sans);
+    transition: all 0.15s;
+  }
+  .state-btn:hover { background: var(--bg-hover); color: var(--text-primary); }
+  .state-btn.confirm:hover { color: var(--emerald); border-color: var(--emerald); }
+  .state-btn.flag:hover    { color: var(--rose); border-color: var(--rose); }
+
+  .description-content {
+    font-size: 14px; line-height: 1.7; color: var(--text-secondary); max-width: 720px;
+  }
+
+  /* Flagged content gets a subtle background */
+  .content-block.state-flagged .description-content {
+    background: var(--rose-dim);
+    padding: var(--space-md);
+    border-radius: var(--radius-md);
+  }
+
+  .flag-note {
+    margin-top: var(--space-sm);
+    padding: var(--space-sm) var(--space-md);
+    background: var(--rose-dim);
+    border: 1px solid var(--rose-border);
+    border-radius: var(--radius-md);
+    font-size: 12px; color: var(--rose);
+    display: flex; align-items: flex-start; gap: var(--space-sm);
+  }
+  .flag-note-icon {
+    font-size: 11px; margin-top: 1px; flex-shrink: 0;
+  }
+
+  /* ─── Children list ─── */
+  .children-section { margin-top: var(--space-xl); }
+  .children-header {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: var(--space-lg);
+  }
+  .children-group-label {
+    font-size: 10px; font-weight: 600; letter-spacing: 0.5px;
+    text-transform: uppercase; color: var(--text-ghost);
+    margin: var(--space-lg) 0 var(--space-sm); padding-left: var(--space-sm);
+  }
+
+  .child-row {
+    display: flex; align-items: center;
+    padding: var(--space-md) var(--space-lg);
+    background: var(--bg-elevated); border: 1px solid var(--border);
+    border-radius: var(--radius-md); margin-bottom: var(--space-xs);
+    gap: var(--space-md); cursor: pointer; transition: all 0.12s;
+    border-left: 3px solid transparent;
+  }
+  .child-row:hover { background: var(--bg-hover); border-color: var(--accent-border); }
+  .child-row.child-flagged { border-left-color: var(--rose); }
+  .child-row.child-confirmed { border-left-color: var(--emerald); }
+  .child-row.child-unreviewed { border-left-color: var(--text-ghost); opacity: 0.8; }
+
+  .child-id {
+    font-family: var(--font-mono); font-size: 10px; color: var(--text-ghost);
+    min-width: 80px; flex-shrink: 0;
+  }
+  .child-title { font-size: 13px; color: var(--text-primary); flex: 1; }
+  .child-meta {
+    font-size: 11px; color: var(--text-ghost);
+    display: flex; gap: var(--space-md); flex-shrink: 0; align-items: center;
+  }
+  .child-stat {
+    font-family: var(--font-mono); font-size: 10px; padding: 1px 6px;
+    border-radius: 3px; background: var(--bg-surface);
+  }
+  .child-state-dot {
+    width: 7px; height: 7px; border-radius: 50%;
+  }
+  .child-state-dot.confirmed { background: var(--emerald); }
+  .child-state-dot.flagged { background: var(--rose); }
+  .child-state-dot.unreviewed { background: var(--text-ghost); opacity: 0.4; }
+
+  .btn-add {
+    display: inline-flex; align-items: center; gap: var(--space-sm);
+    padding: 6px 14px; font-size: 12px; font-weight: 500;
+    font-family: var(--font-sans); color: var(--accent);
+    background: transparent; border: 1px solid var(--accent-border);
+    border-radius: var(--radius-md); cursor: pointer; transition: all 0.15s;
+  }
+  .btn-add:hover { background: var(--accent-glow); border-color: var(--accent); }
+
+  /* ─── Quality bar ─── */
+  .quality-bar-container {
+    display: flex; align-items: center; gap: var(--space-sm);
+  }
+  .quality-bar {
+    height: 3px; background: var(--bg-elevated);
+    border-radius: 2px; overflow: hidden;
+  }
+  .quality-fill { height: 100%; border-radius: 2px; background: var(--emerald); }
+  .quality-label { font-size: 10px; font-family: var(--font-mono); color: var(--text-ghost); }
+</style>
+</head>
+<body>
+
+<div class="app">
+
+  <!-- ═══ TOP BAR ═══ -->
+  <div class="topbar">
+    <div class="topbar-logo">HEEAR <span>Editor</span></div>
+    <div class="breadcrumb">
+      <span class="breadcrumb-item">Teaching &amp; Learning</span>
+      <span class="breadcrumb-sep">›</span>
+      <span class="breadcrumb-item">Advising</span>
+      <span class="breadcrumb-sep">›</span>
+      <span class="breadcrumb-current">Student Advising Delivery</span>
+    </div>
+    <div class="topbar-spacer"></div>
+    <div class="topbar-user">
+      <div class="avatar">JR</div>
+      Dr. Janet Rodriguez
+    </div>
+  </div>
+
+  <!-- ═══ NAVIGATOR — Queue Mode (primary) ═══ -->
+  <div class="navigator">
+
+    <!-- Mode toggle -->
+    <div class="nav-modes">
+      <div class="nav-mode active">My Queue</div>
+      <div class="nav-mode">Hierarchy</div>
+    </div>
+
+    <div class="nav-header">
+      <input class="nav-search" type="text" placeholder="Filter assignments..." />
+    </div>
+
+    <!-- Resume button -->
+    <div class="queue-resume">Continue: Student Advising Delivery</div>
+
+    <div class="nav-content">
+
+      <!-- Flagged OCs (needs attention first) -->
+      <div class="queue-section-label">
+        Flagged <span class="queue-section-count" style="color: var(--rose);">2</span>
+      </div>
+
+      <div class="queue-item has-flags active">
+        <div class="queue-item-title">Student Advising Delivery</div>
+        <div class="queue-item-context">Teaching &amp; Learning › Advising</div>
+        <div class="queue-item-meta">
+          <div class="queue-progress"><div class="queue-progress-fill fill-mid" style="width: 55%;"></div></div>
+          <span class="queue-pct">55%</span>
+          <span class="queue-flags"><span class="queue-flag-dot"></span> 2 flags</span>
+        </div>
+      </div>
+
+      <div class="queue-item has-flags">
+        <div class="queue-item-title">Payroll Processing &amp; Cycle Mgmt</div>
+        <div class="queue-item-context">Human Resources › Compensation &amp; Payroll</div>
+        <div class="queue-item-meta">
+          <div class="queue-progress"><div class="queue-progress-fill fill-low" style="width: 20%;"></div></div>
+          <span class="queue-pct">20%</span>
+          <span class="queue-flags"><span class="queue-flag-dot"></span> 5 flags</span>
+        </div>
+      </div>
+
+      <!-- In Progress -->
+      <div class="queue-section-label">
+        In Progress <span class="queue-section-count">3</span>
+      </div>
+
+      <div class="queue-item">
+        <div class="queue-item-title">Advising Configuration &amp; Setup</div>
+        <div class="queue-item-context">Teaching &amp; Learning › Advising</div>
+        <div class="queue-item-meta">
+          <div class="queue-progress"><div class="queue-progress-fill fill-mid" style="width: 40%;"></div></div>
+          <span class="queue-pct">40%</span>
+        </div>
+      </div>
+
+      <div class="queue-item">
+        <div class="queue-item-title">Advising Communications &amp; Alerts</div>
+        <div class="queue-item-context">Teaching &amp; Learning › Advising</div>
+        <div class="queue-item-meta">
+          <div class="queue-progress"><div class="queue-progress-fill fill-low" style="width: 10%;"></div></div>
+          <span class="queue-pct">10%</span>
+        </div>
+      </div>
+
+      <div class="queue-item">
+        <div class="queue-item-title">Degree Audit &amp; Progress Tracking</div>
+        <div class="queue-item-context">Teaching &amp; Learning › Advising</div>
+        <div class="queue-item-meta">
+          <div class="queue-progress"><div class="queue-progress-fill fill-mid" style="width: 65%;"></div></div>
+          <span class="queue-pct">65%</span>
+        </div>
+      </div>
+
+      <!-- Not Started -->
+      <div class="queue-section-label">
+        Not Started <span class="queue-section-count">4</span>
+      </div>
+
+      <div class="queue-item">
+        <div class="queue-item-title">Advising Appointments &amp; Scheduling</div>
+        <div class="queue-item-context">Teaching &amp; Learning › Advising</div>
+        <div class="queue-item-meta">
+          <div class="queue-progress"><div class="queue-progress-fill" style="width: 0%;"></div></div>
+          <span class="queue-pct">0%</span>
+        </div>
+      </div>
+
+      <div class="queue-item">
+        <div class="queue-item-title">Field Placement &amp; Externship Mgmt</div>
+        <div class="queue-item-context">Teaching &amp; Learning › Advising</div>
+        <div class="queue-item-meta">
+          <div class="queue-progress"><div class="queue-progress-fill" style="width: 0%;"></div></div>
+          <span class="queue-pct">0%</span>
+        </div>
+      </div>
+
+      <div class="queue-item">
+        <div class="queue-item-title">Course Scheduling &amp; Section Mgmt</div>
+        <div class="queue-item-context">Teaching &amp; Learning › Curriculum</div>
+        <div class="queue-item-meta">
+          <div class="queue-progress"><div class="queue-progress-fill" style="width: 0%;"></div></div>
+          <span class="queue-pct">0%</span>
+        </div>
+      </div>
+
+      <div class="queue-item">
+        <div class="queue-item-title">Post-Award Administration</div>
+        <div class="queue-item-context">Research › Sponsored Programs</div>
+        <div class="queue-item-meta">
+          <div class="queue-progress"><div class="queue-progress-fill" style="width: 0%;"></div></div>
+          <span class="queue-pct">0%</span>
+        </div>
+      </div>
+
+      <!-- Complete -->
+      <div class="queue-section-label">
+        Complete <span class="queue-section-count" style="color: var(--emerald);">1</span>
+      </div>
+
+      <div class="queue-item" style="opacity: 0.5;">
+        <div class="queue-item-title">Student Records Details Mgmt</div>
+        <div class="queue-item-context">Teaching &amp; Learning › Student Records</div>
+        <div class="queue-item-meta">
+          <div class="queue-progress"><div class="queue-progress-fill fill-high" style="width: 100%;"></div></div>
+          <span class="queue-pct" style="color: var(--emerald);">100%</span>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ═══ EDITOR PANEL ═══ -->
+  <div class="editor">
+
+    <!-- OC Header -->
+    <div class="oc-header">
+      <div class="oc-header-top">
+        <span class="oc-id">tl-advising-delivery</span>
+        <span class="oc-status status-in-review">In Review</span>
+      </div>
+      <h1 class="oc-title">Student Advising Delivery</h1>
+
+      <!-- Review progress summary -->
+      <div class="oc-review-summary">
+        <div class="review-bar">
+          <div class="review-bar-seg seg-confirmed" style="width: 45%;"></div>
+          <div class="review-bar-seg seg-flagged" style="width: 10%;"></div>
+          <div class="review-bar-seg seg-unreviewed" style="width: 45%;"></div>
+        </div>
+        <div class="review-legend">
+          <span class="legend-item"><span class="legend-dot confirmed"></span> 5 confirmed</span>
+          <span class="legend-item"><span class="legend-dot flagged"></span> 2 flagged</span>
+          <span class="legend-item"><span class="legend-dot unreviewed"></span> 4 unreviewed</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Lineage (approved — identical to v1) -->
+    <div class="lineage">
+      <div class="lineage-title">Lineage</div>
+      <div class="lineage-grid">
+        <div class="lineage-item">
+          <div class="lineage-label heear2"><span class="lineage-dot heear2"></span> HEEAR 2.0</div>
+          <div class="lineage-value">Academic Advising &amp; Student Support</div>
+        </div>
+        <div class="lineage-item">
+          <div class="lineage-label product"><span class="lineage-dot product"></span> Product Team</div>
+          <div class="lineage-value">CRM Advise &mdash; Advising Workflows</div>
+        </div>
+        <div class="lineage-item">
+          <div class="lineage-label educause"><span class="lineage-dot educause"></span> EDUCAUSE</div>
+          <div class="lineage-value">Student Success &amp; Advising Services</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Stats strip -->
+    <div class="stats-strip">
+      <div class="stat-item">
+        <div class="stat-value">9</div>
+        <div class="stat-label">Business Processes</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-value">110</div>
+        <div class="stat-label">Config Items</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-value">46</div>
+        <div class="stat-label">DRC Checkpoints</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-value">12</div>
+        <div class="stat-label">Screens &amp; Objects</div>
+      </div>
+      <div class="stat-item">
+        <div class="quality-bar-container">
+          <div class="quality-bar" style="width: 60px;"><div class="quality-fill" style="width: 72%;"></div></div>
+          <span class="quality-label">72%</span>
+        </div>
+        <div class="stat-label">Completeness</div>
+      </div>
+    </div>
+
+    <!-- Editor tabs — each carries a review state dot -->
+    <div class="editor-tabs">
+      <div class="tab active"><span class="tab-state confirmed"></span> Description</div>
+      <div class="tab"><span class="tab-state flagged"></span> Notes</div>
+      <div class="tab"><span class="tab-state unreviewed"></span> Region</div>
+      <div class="tab"><span class="tab-state unreviewed"></span> Metadata</div>
+      <div class="tab">Children <span class="tab-count">9</span></div>
+      <div class="tab">DRCs <span class="tab-count">46</span></div>
+      <div class="tab">Config <span class="tab-count">110</span></div>
+      <div class="tab"><span class="tab-state unreviewed"></span> History</div>
+    </div>
+
+    <!-- ═══ CONTENT WITH STATE INDICATORS ═══ -->
+
+    <!-- Description — confirmed -->
+    <div class="content-block state-confirmed">
+      <div class="content-block-header">
+        <span class="section-label">Description</span>
+        <span class="state-chip confirmed">Confirmed</span>
+        <div class="state-actions">
+          <button class="state-btn flag">Flag</button>
+        </div>
+      </div>
+      <div class="description-content">
+        Covers the full lifecycle of student advising delivery — from caseload assignment and holistic profile review through appointment management, interaction documentation, engagement plans, and case coordination. This capability supports both scheduled and ad hoc advising interactions across CRM Advise, Banner Student, and the Advising mobile app.
+      </div>
+    </div>
+
+    <!-- Notes — flagged -->
+    <div class="content-block state-flagged">
+      <div class="content-block-header">
+        <span class="section-label">Notes</span>
+        <span class="state-chip flagged">Flagged</span>
+        <div class="state-actions" style="opacity: 1;">
+          <button class="state-btn confirm">Confirm</button>
+        </div>
+      </div>
+      <div class="description-content">
+        Primary delivery vehicle is CRM Advise with Banner as the system of record. Mobile app extends core advising functions but does not support all configuration workflows. DegreeWorks integration is critical for holistic profile — ensure audit data is flowing before advisor training.
+      </div>
+      <div class="flag-note">
+        <span class="flag-note-icon">!</span>
+        <span>Dr. Rodriguez: "DegreeWorks integration is no longer required before go-live — we run a parallel manual audit process during the first term. Rewrite this to reflect phased rollout."</span>
+      </div>
+    </div>
+
+    <!-- Workflow Steps — unreviewed -->
+    <div class="content-block state-unreviewed">
+      <div class="content-block-header">
+        <span class="section-label">Workflow Steps</span>
+        <span class="state-chip unreviewed">Unreviewed</span>
+        <div class="state-actions">
+          <button class="state-btn confirm">Confirm</button>
+          <button class="state-btn flag">Flag</button>
+        </div>
+      </div>
+      <div class="description-content" style="color: var(--text-muted);">
+        1. Student schedules appointment via self-service portal or advisor creates on behalf &#x2192; 2. Advisor reviews holistic student profile (GPA, risk indicators, DegreeWorks audit, engagement history) &#x2192; 3. Advisor conducts meeting and documents interaction &#x2192; 4. System updates advising timeline and triggers any engagement plan actions &#x2192; 5. Advisor closes appointment with status and outcome codes
+      </div>
+    </div>
+
+    <!-- Children (BPs) with state indicators -->
+    <div class="children-section">
+      <div class="children-header">
+        <div class="section-label" style="margin: 0;">Business Processes</div>
+        <button class="btn-add">+ Add Process</button>
+      </div>
+
+      <div class="children-group-label">Advise Students</div>
+
+      <div class="child-row child-confirmed">
+        <span class="child-state-dot confirmed"></span>
+        <span class="child-id">BP-001</span>
+        <span class="child-title">Manage Advisor Caseloads &amp; Assignments</span>
+        <span class="child-meta">
+          <span class="child-stat">28 CI</span>
+          <span class="child-stat">8 DRC</span>
+        </span>
+      </div>
+
+      <div class="child-row child-confirmed">
+        <span class="child-state-dot confirmed"></span>
+        <span class="child-id">BP-002</span>
+        <span class="child-title">Review Student Holistic Profile</span>
+        <span class="child-meta">
+          <span class="child-stat">14 CI</span>
+          <span class="child-stat">6 DRC</span>
+        </span>
+      </div>
+
+      <div class="child-row child-flagged">
+        <span class="child-state-dot flagged"></span>
+        <span class="child-id">BP-003</span>
+        <span class="child-title">Conduct Advising Appointments</span>
+        <span class="child-meta">
+          <span class="child-stat">18 CI</span>
+          <span class="child-stat">7 DRC</span>
+        </span>
+      </div>
+
+      <div class="child-row child-confirmed">
+        <span class="child-state-dot confirmed"></span>
+        <span class="child-id">BP-004</span>
+        <span class="child-title">Log Drop-In / Unscheduled Advising</span>
+        <span class="child-meta">
+          <span class="child-stat">6 CI</span>
+          <span class="child-stat">3 DRC</span>
+        </span>
+      </div>
+
+      <div class="child-row child-confirmed">
+        <span class="child-state-dot confirmed"></span>
+        <span class="child-id">BP-005</span>
+        <span class="child-title">Document Advising Interactions</span>
+        <span class="child-meta">
+          <span class="child-stat">12 CI</span>
+          <span class="child-stat">5 DRC</span>
+        </span>
+      </div>
+
+      <div class="child-row child-unreviewed">
+        <span class="child-state-dot unreviewed"></span>
+        <span class="child-id">BP-006</span>
+        <span class="child-title">Manage Engagement Plans</span>
+        <span class="child-meta">
+          <span class="child-stat">16 CI</span>
+          <span class="child-stat">9 DRC</span>
+        </span>
+      </div>
+
+      <div class="child-row child-unreviewed">
+        <span class="child-state-dot unreviewed"></span>
+        <span class="child-id">BP-007</span>
+        <span class="child-title">Manage Advising Cases</span>
+        <span class="child-meta">
+          <span class="child-stat">10 CI</span>
+          <span class="child-stat">5 DRC</span>
+        </span>
+      </div>
+
+      <div class="child-row child-flagged">
+        <span class="child-state-dot flagged"></span>
+        <span class="child-id">BP-008</span>
+        <span class="child-title">Mobile App Access &amp; Push Notifications</span>
+        <span class="child-meta">
+          <span class="child-stat">6 CI</span>
+          <span class="child-stat">3 DRC</span>
+        </span>
+      </div>
+
+      <div class="child-row child-confirmed">
+        <span class="child-state-dot confirmed"></span>
+        <span class="child-id">BP-009</span>
+        <span class="child-title">Resolve Alerts &amp; Early Alerts</span>
+        <span class="child-meta">
+          <span class="child-stat">8 CI</span>
+          <span class="child-stat">4 DRC</span>
+        </span>
+      </div>
+
+    </div>
+  </div>
+
+</div>
+
+</body>
+</html>

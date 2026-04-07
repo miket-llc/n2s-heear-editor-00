@@ -1,0 +1,24 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(open /Users/mdt/dev/n2s-heear-editor/docs/mockups/oc-editor-v1.html)",
+      "Bash(open /Users/mdt/dev/n2s-heear-editor/docs/mockups/oc-editor-v2.html)",
+      "Bash(psql postgresql://heear:heear@localhost:5432/heear_editor -t -A -c ':*)",
+      "Bash(find /Users/mdt/dev/n2s-heear-editor/apps -type f \\\\\\( -name \"*.ts\" -o -name \"*.tsx\" \\\\\\) -exec grep -l \"shared\" {} \\\\;)",
+      "Bash(wc -l /Users/mdt/dev/n2s-heear-editor/apps/api/migrations/*.sql)",
+      "Bash(psql postgresql://heear:heear@localhost:5432/heear_editor -t -A -c \"SELECT migration, applied_at FROM _migrations ORDER BY applied_at;\")",
+      "Bash(make lint-podman:*)",
+      "Bash(lsof -ti:3000)",
+      "Bash(xargs kill:*)",
+      "Bash(python3 -m json.tool)",
+      "Bash(curl -s http://localhost:3000/api/hierarchy/oc/__TRACKED_VAR__)",
+      "Bash(lsof -ti:5173)",
+      "Bash(curl -s http://localhost:5173/api/health)",
+      "Bash(make dev:*)",
+      "Bash(lsof -i:3000 -i:5173)",
+      "Bash(curl -s http://localhost:3000/api/health)",
+      "Bash(curl -s -o /dev/null -w \"HTTP %{http_code}\" http://localhost:5173/)",
+      "Bash(python3 -c \"import sys,json; d=json.load\\(sys.stdin\\); print\\(d['display_name']\\)\")"
+    ]
+  }
+}
