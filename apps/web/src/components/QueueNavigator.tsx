@@ -22,6 +22,7 @@ function progressClass(pct: number): string {
 
 export function QueueNavigator({ filter, activeOcId }: Props) {
   const user = useAppStore((s) => s.user);
+  const setSelectedNode = useAppStore((s) => s.setSelectedNode);
   const navigate = useNavigate();
   const { data: queue, isLoading } = useReviewQueue(user?.id ?? null);
 
@@ -56,7 +57,7 @@ export function QueueNavigator({ filter, activeOcId }: Props) {
         <button
           type="button"
           className="queue-resume"
-          onClick={() => navigate(`/oc/${continueOc.id}`)}
+          onClick={() => { setSelectedNode({ type: "operational_capability", id: continueOc.id }); navigate(`/oc/${continueOc.id}`); }}
         >
           Continue: {continueOc.title}
         </button>
@@ -80,7 +81,7 @@ export function QueueNavigator({ filter, activeOcId }: Props) {
               type="button"
               key={item.id}
               className={`queue-item${item.flag_count > 0 ? " has-flags" : ""}${item.id === activeOcId ? " active" : ""}${section.key === "complete" ? " completed" : ""}`}
-              onClick={() => navigate(`/oc/${item.id}`)}
+              onClick={() => { setSelectedNode({ type: "operational_capability", id: item.id }); navigate(`/oc/${item.id}`); }}
             >
               <div className="queue-item-title">{item.title}</div>
               <div className="queue-item-context">

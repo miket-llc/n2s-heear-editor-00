@@ -18,6 +18,9 @@ const ConfigSchema = z.object({
   LOG_LEVEL: z
     .enum(["fatal", "error", "warn", "info", "debug", "trace"])
     .default("info"),
+  // AI Generation (optional — feature disabled when absent)
+  ANTHROPIC_API_KEY: z.string().min(1).optional(),
+  ANTHROPIC_MODEL: z.string().default("claude-sonnet-4-20250514"),
 });
 
 export const config = ConfigSchema.parse(process.env);

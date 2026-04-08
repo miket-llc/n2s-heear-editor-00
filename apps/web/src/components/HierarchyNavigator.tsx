@@ -1,7 +1,8 @@
-import { useState, useMemo } from "react";
-import { useNavigate } from "react-router-dom";
+import { useState, useMemo, useEffect } from "react";
 import { useFullTree } from "../lib/hooks";
+import { useAppStore } from "../store/app-store";
 import type { TreeNode } from "../lib/hooks";
+import type { SelectedNode } from "../store/app-store";
 
 interface Props {
   filter: string;
@@ -12,12 +13,14 @@ const BADGE_CLASS: Record<string, string> = {
   value_stream: "badge-vs",
   business_capability: "badge-bc",
   operational_capability: "badge-oc",
+  business_process: "badge-bp",
 };
 
 const BADGE_LABEL: Record<string, string> = {
   value_stream: "VS",
   business_capability: "BC",
   operational_capability: "OC",
+  business_process: "BP",
 };
 
 function matchesFilter(node: TreeNode, lower: string): boolean {
@@ -26,10 +29,35 @@ function matchesFilter(node: TreeNode, lower: string): boolean {
   return false;
 }
 
-export function HierarchyNavigator({ filter, activeOcId }: Props) {
+export function HierarchyNavigator({ filter }: Props) {
   const { data: tree, isLoading } = useFullTree();
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
-  const navigate = useNavigate();
+  const selectedNode = useAppStore((s) => s.selectedNode);
+  const setSelectedNode = useAppStore((s) => s.setSelectedNode);
+
+  // Auto-expand parents when a node is selected
+  useEffect(() => {
+    if (!selectedNode || !tree) return;
+    const path: string[] = [];
+    const findPath = (nodes: TreeNode[], target: string): boolean => {
+      for (const node of nodes) {
+        if (node.id === target) return true;
+        if (node.children && findPath(node.children, target)) {
+          path.push(node.id);
+          return true;
+        }
+      }
+      return false;
+    };
+    findPath(tree, selectedNode.id);
+    if (path.length > 0) {
+      setExpanded((prev) => {
+        const next = new Set(prev);
+        for (const id of path) next.add(id);
+        return next;
+      });
+    }
+  }, [selectedNode, tree]);
 
   const filteredTree = useMemo(() => {
     if (!tree || !filter) return tree ?? [];
@@ -57,16 +85,28 @@ export function HierarchyNavigator({ filter, activeOcId }: Props) {
   };
 
   const renderNode = (node: TreeNode, depth: number) => {
-    const hasChildren = node.children && node.children.length > 0;
+    const hasChildren = (node.children && node.children.length > 0) || node.child_count > 0;
     const isExpanded = expanded.has(node.id);
-    const isOc = node.type === "operational_capability";
-    const isActive = isOc && node.id === activeOcId;
+    const isActive = selectedNode?.id === node.id;
 
-    // Apply filter at child levels
     const lower = filter.toLowerCase();
     const visibleChildren = filter && node.children
       ? node.children.filter((c) => matchesFilter(c, lower))
       : node.children;
+
+    const handleClick = () => {
+      // Select this node to open its document
+      setSelectedNode({
+        type: node.type as SelectedNode["type"],
+        id: node.id,
+      });
+      // Also toggle expand if it has children
+      if (hasChildren) {
+        if (!expanded.has(node.id)) {
+          setExpanded((prev) => new Set(prev).add(node.id));
+        }
+      }
+    };
 
     return (
       <div key={node.id}>
@@ -74,20 +114,21 @@ export function HierarchyNavigator({ filter, activeOcId }: Props) {
           type="button"
           className={`tree-item${isActive ? " tree-active" : ""}`}
           style={{ paddingLeft: `${String(12 + depth * 16)}px` }}
-          onClick={() => {
-            if (isOc) {
-              navigate(`/oc/${node.id}`);
-            } else if (hasChildren) {
-              toggle(node.id);
-            }
-          }}
+          onClick={handleClick}
         >
-          {hasChildren && (
-            <span className={`tree-chevron${isExpanded ? " open" : ""}`}>
+          {hasChildren ? (
+            <span
+              className={`tree-chevron${isExpanded ? " open" : ""}`}
+              onClick={(e) => { e.stopPropagation(); toggle(node.id); }}
+              role="button"
+              tabIndex={-1}
+              onKeyDown={() => {}}
+            >
               &#x25B8;
             </span>
+          ) : (
+            <span className="tree-chevron" />
           )}
-          {!hasChildren && <span className="tree-chevron" />}
           <span className={`tree-badge ${BADGE_CLASS[node.type] ?? ""}`}>
             {BADGE_LABEL[node.type] ?? ""}
           </span>

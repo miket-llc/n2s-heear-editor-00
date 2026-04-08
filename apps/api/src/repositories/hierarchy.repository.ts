@@ -304,6 +304,201 @@ export async function getBpsByOc(ocId: string) {
   `);
 }
 
+export async function getCisByOc(ocId: string) {
+  return db.execute(sql`
+    SELECT ci.*, bp.title AS bp_title
+    FROM configuration_items ci
+    JOIN business_processes bp ON bp.id = ci.business_process_id
+    WHERE bp.operational_capability_id = ${ocId}
+      AND ci.deleted_at IS NULL
+      AND bp.deleted_at IS NULL
+    ORDER BY bp.display_order, bp.title, ci.display_order, ci.title
+  `);
+}
+
+export async function getDrcsByOc(ocId: string) {
+  return db.execute(sql`
+    SELECT drc.*, bp.title AS bp_title
+    FROM delivery_readiness_checkpoints drc
+    JOIN business_processes bp ON bp.id = drc.business_process_id
+    WHERE bp.operational_capability_id = ${ocId}
+      AND drc.deleted_at IS NULL
+      AND bp.deleted_at IS NULL
+    ORDER BY bp.display_order, bp.title, drc.display_order, drc.title
+  `);
+}
+
+export async function getVsDocument(vsId: string) {
+  const [vsRows, bcRows] = await Promise.all([
+    db.execute(sql`
+      SELECT id, external_id, title, description, display_order
+      FROM value_streams WHERE id = ${vsId} AND deleted_at IS NULL LIMIT 1
+    `),
+    db.execute(sql`
+      SELECT
+        bc.id, bc.external_id, bc.title, bc.display_order,
+        (SELECT COUNT(*)::int FROM operational_capabilities oc
+         WHERE oc.business_capability_id = bc.id AND oc.deleted_at IS NULL) AS oc_count,
+        COALESCE(review_stats.confirmed, 0)::int AS confirmed_count,
+        COALESCE(review_stats.total, 0)::int AS total_reviews
+      FROM business_capabilities bc
+      LEFT JOIN LATERAL (
+        SELECT
+          COUNT(*) FILTER (WHERE cr.state = 'confirmed')::int AS confirmed,
+          COUNT(*)::int AS total
+        FROM content_reviews cr
+        WHERE cr.entity_id IN (
+          SELECT bp.id FROM business_processes bp
+          JOIN operational_capabilities oc ON oc.id = bp.operational_capability_id
+          WHERE oc.business_capability_id = bc.id AND bp.deleted_at IS NULL AND oc.deleted_at IS NULL
+          UNION ALL
+          SELECT ci.id FROM configuration_items ci
+          JOIN business_processes bp ON bp.id = ci.business_process_id
+          JOIN operational_capabilities oc ON oc.id = bp.operational_capability_id
+          WHERE oc.business_capability_id = bc.id AND ci.deleted_at IS NULL AND bp.deleted_at IS NULL AND oc.deleted_at IS NULL
+          UNION ALL
+          SELECT drc.id FROM delivery_readiness_checkpoints drc
+          JOIN business_processes bp ON bp.id = drc.business_process_id
+          JOIN operational_capabilities oc ON oc.id = bp.operational_capability_id
+          WHERE oc.business_capability_id = bc.id AND drc.deleted_at IS NULL AND bp.deleted_at IS NULL AND oc.deleted_at IS NULL
+        )
+      ) review_stats ON true
+      WHERE bc.value_stream_id = ${vsId} AND bc.deleted_at IS NULL
+      ORDER BY bc.display_order, bc.title
+    `),
+  ]);
+
+  if (vsRows.length === 0) return null;
+  const vs = vsRows[0]!;
+
+  return {
+    id: vs.id as string,
+    external_id: vs.external_id as string | null,
+    title: vs.title as string,
+    description: (vs.description as string | null) ?? null,
+    business_capabilities: bcRows.map((r) => {
+      const confirmed = r.confirmed_count as number;
+      const total = r.total_reviews as number;
+      return {
+        id: r.id as string,
+        external_id: r.external_id as string | null,
+        title: r.title as string,
+        oc_count: r.oc_count as number,
+        completeness_pct: total > 0 ? Math.round((confirmed / total) * 100) : 0,
+      };
+    }),
+  };
+}
+
+export async function getBcDocument(bcId: string) {
+  const [bcRows, ocRows] = await Promise.all([
+    db.execute(sql`
+      SELECT bc.id, bc.external_id, bc.title, bc.description, bc.display_order,
+             vs.title AS vs_title, vs.id AS vs_id
+      FROM business_capabilities bc
+      JOIN value_streams vs ON vs.id = bc.value_stream_id
+      WHERE bc.id = ${bcId} AND bc.deleted_at IS NULL LIMIT 1
+    `),
+    db.execute(sql`
+      SELECT
+        oc.id, oc.external_id, oc.title, oc.display_order,
+        (SELECT COUNT(*)::int FROM business_processes bp
+         WHERE bp.operational_capability_id = oc.id AND bp.deleted_at IS NULL) AS bp_count,
+        COALESCE(review_stats.confirmed, 0)::int AS confirmed_count,
+        COALESCE(review_stats.total, 0)::int AS total_reviews,
+        COALESCE(review_stats.flagged, 0)::int AS flag_count
+      FROM operational_capabilities oc
+      LEFT JOIN LATERAL (
+        SELECT
+          COUNT(*) FILTER (WHERE cr.state = 'confirmed')::int AS confirmed,
+          COUNT(*) FILTER (WHERE cr.state = 'flagged')::int AS flagged,
+          COUNT(*)::int AS total
+        FROM content_reviews cr
+        WHERE cr.entity_id IN (
+          SELECT bp.id FROM business_processes bp
+          WHERE bp.operational_capability_id = oc.id AND bp.deleted_at IS NULL
+          UNION ALL
+          SELECT ci.id FROM configuration_items ci
+          JOIN business_processes bp ON bp.id = ci.business_process_id
+          WHERE bp.operational_capability_id = oc.id AND ci.deleted_at IS NULL AND bp.deleted_at IS NULL
+          UNION ALL
+          SELECT drc.id FROM delivery_readiness_checkpoints drc
+          JOIN business_processes bp ON bp.id = drc.business_process_id
+          WHERE bp.operational_capability_id = oc.id AND drc.deleted_at IS NULL AND bp.deleted_at IS NULL
+        )
+      ) review_stats ON true
+      WHERE oc.business_capability_id = ${bcId} AND oc.deleted_at IS NULL
+      ORDER BY oc.display_order, oc.title
+    `),
+  ]);
+
+  if (bcRows.length === 0) return null;
+  const bc = bcRows[0]!;
+
+  return {
+    id: bc.id as string,
+    external_id: bc.external_id as string | null,
+    title: bc.title as string,
+    description: (bc.description as string | null) ?? null,
+    vs_title: bc.vs_title as string,
+    vs_id: bc.vs_id as string,
+    operational_capabilities: ocRows.map((r) => {
+      const confirmed = r.confirmed_count as number;
+      const total = r.total_reviews as number;
+      return {
+        id: r.id as string,
+        external_id: r.external_id as string | null,
+        title: r.title as string,
+        bp_count: r.bp_count as number,
+        completeness_pct: total > 0 ? Math.round((confirmed / total) * 100) : 0,
+        flag_count: r.flag_count as number,
+      };
+    }),
+  };
+}
+
+export async function getBpDocument(bpId: string) {
+  const [bpRows, ciRows, drcRows, soRows] = await Promise.all([
+    db.execute(sql`
+      SELECT bp.*,
+             oc.title AS oc_title, oc.id AS oc_id, oc.external_id AS oc_external_id,
+             bc.title AS bc_title, bc.id AS bc_id,
+             vs.title AS vs_title, vs.id AS vs_id
+      FROM business_processes bp
+      JOIN operational_capabilities oc ON oc.id = bp.operational_capability_id
+      JOIN business_capabilities bc ON bc.id = oc.business_capability_id
+      JOIN value_streams vs ON vs.id = bc.value_stream_id
+      WHERE bp.id = ${bpId} AND bp.deleted_at IS NULL
+      LIMIT 1
+    `),
+    db.execute(sql`
+      SELECT ci.* FROM configuration_items ci
+      WHERE ci.business_process_id = ${bpId} AND ci.deleted_at IS NULL
+      ORDER BY ci.display_order, ci.title
+    `),
+    db.execute(sql`
+      SELECT drc.* FROM delivery_readiness_checkpoints drc
+      WHERE drc.business_process_id = ${bpId} AND drc.deleted_at IS NULL
+      ORDER BY drc.display_order, drc.title
+    `),
+    db.execute(sql`
+      SELECT so.* FROM screens_objects so
+      WHERE so.business_process_id = ${bpId} AND so.deleted_at IS NULL
+      ORDER BY so.display_order, so.screen_name
+    `),
+  ]);
+
+  if (bpRows.length === 0) return null;
+  const bp = bpRows[0]!;
+
+  return {
+    ...bp,
+    configuration_items: ciRows,
+    delivery_readiness_checkpoints: drcRows,
+    screens_objects: soRows,
+  };
+}
+
 function typeToTable(type: string): string | null {
   const map: Record<string, string> = {
     vs: "value_streams",

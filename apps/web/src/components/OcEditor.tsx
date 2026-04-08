@@ -1,7 +1,10 @@
-import { useState } from "react";
+import { useState, useRef, useEffect, useCallback } from "react";
 import type { OcDetail } from "../lib/hooks";
+import { useUpdateContent } from "../lib/hooks";
 import { ContentBlock } from "./ContentBlock";
 import { BpChildrenTab } from "./BpChildrenTab";
+import { ConfigTab } from "./ConfigTab";
+import { DrcTab } from "./DrcTab";
 
 type Tab = "description" | "children" | "drcs" | "config";
 
@@ -20,8 +23,46 @@ function getOcStatus(summary: OcDetail["review_summary"]): {
 
 export function OcEditor({ detail }: { detail: OcDetail }) {
   const [activeTab, setActiveTab] = useState<Tab>("description");
+  const [editingTitle, setEditingTitle] = useState(false);
+  const [titleValue, setTitleValue] = useState(detail.title);
+  const [localTitle, setLocalTitle] = useState(detail.title);
+  const titleInputRef = useRef<HTMLInputElement>(null);
+  const updateContent = useUpdateContent();
   const { review_summary: rs, child_counts: cc } = detail;
   const status = getOcStatus(rs);
+
+  useEffect(() => {
+    setLocalTitle(detail.title);
+    setTitleValue(detail.title);
+  }, [detail.title]);
+
+  useEffect(() => {
+    if (editingTitle && titleInputRef.current) {
+      titleInputRef.current.focus();
+      titleInputRef.current.select();
+    }
+  }, [editingTitle]);
+
+  const handleSaveTitle = useCallback(() => {
+    const trimmed = titleValue.trim();
+    if (!trimmed || trimmed === localTitle) {
+      setEditingTitle(false);
+      setTitleValue(localTitle);
+      return;
+    }
+    const prev = localTitle;
+    setLocalTitle(trimmed);
+    setEditingTitle(false);
+    updateContent.mutate(
+      { entityType: "operational_capability", entityId: detail.id, fields: { title: trimmed } },
+      {
+        onError: () => {
+          setLocalTitle(prev);
+          setTitleValue(prev);
+        },
+      },
+    );
+  }, [titleValue, localTitle, detail.id, updateContent]);
 
   // Compute tab state dots from BP reviews
   const descReviews = detail.business_processes.flatMap((bp) =>
@@ -61,8 +102,62 @@ export function OcEditor({ detail }: { detail: OcDetail }) {
             <span className="oc-id">{detail.external_id}</span>
           )}
           <span className={`oc-status ${status.className}`}>{status.label}</span>
+          <div className="oc-header-actions">
+            <button
+              type="button"
+              className="state-btn"
+              onClick={() => {
+                void (async () => {
+                  const res = await fetch("/api/export", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                      scope: { type: "operational_capability", id: detail.id },
+                      region: "all",
+                    }),
+                  });
+                  if (!res.ok) return;
+                  const blob = await res.blob();
+                  const url = URL.createObjectURL(blob);
+                  const a = document.createElement("a");
+                  a.href = url;
+                  a.download = `heear_export_oc_${detail.external_id ?? detail.id}.xlsx`;
+                  a.click();
+                  URL.revokeObjectURL(url);
+                })();
+              }}
+            >
+              Export OC
+            </button>
+          </div>
         </div>
-        <h1 className="oc-title">{detail.title}</h1>
+        {editingTitle ? (
+          <input
+            ref={titleInputRef}
+            className="oc-title-input"
+            title="Edit OC title"
+            value={titleValue}
+            onChange={(e) => setTitleValue(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") handleSaveTitle();
+              if (e.key === "Escape") {
+                setEditingTitle(false);
+                setTitleValue(localTitle);
+              }
+            }}
+            onBlur={handleSaveTitle}
+          />
+        ) : (
+          <h1
+            className="oc-title oc-title-editable"
+            onClick={() => setEditingTitle(true)}
+            role="button"
+            tabIndex={0}
+            onKeyDown={(e) => { if (e.key === "Enter") setEditingTitle(true); }}
+          >
+            {localTitle}
+          </h1>
+        )}
 
         {/* Review progress bar */}
         <div className="oc-review-summary">
@@ -189,14 +284,10 @@ export function OcEditor({ detail }: { detail: OcDetail }) {
           <BpChildrenTab bps={detail.business_processes} />
         )}
         {activeTab === "drcs" && (
-          <div className="tab-placeholder">
-            DRC content will be available in Phase 3.
-          </div>
+          <DrcTab ocId={detail.id} />
         )}
         {activeTab === "config" && (
-          <div className="tab-placeholder">
-            Configuration items will be available in Phase 3.
-          </div>
+          <ConfigTab ocId={detail.id} />
         )}
       </div>
     </div>

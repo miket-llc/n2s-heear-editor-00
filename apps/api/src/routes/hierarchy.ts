@@ -1,5 +1,5 @@
 import type { FastifyInstance } from "fastify";
-import { fetchTree, fetchOcDetail, fetchNodeDetail } from "../services/hierarchy.service.js";
+import { fetchTree, fetchOcDetail, fetchNodeDetail, fetchCisByOc, fetchDrcsByOc, fetchVsDocument, fetchBcDocument, fetchBpDocument } from "../services/hierarchy.service.js";
 
 export async function hierarchyRoutes(app: FastifyInstance): Promise<void> {
   // GET /api/hierarchy/tree — full or lazy-loaded tree
@@ -40,4 +40,41 @@ export async function hierarchyRoutes(app: FastifyInstance): Promise<void> {
       return node;
     },
   );
+
+  // GET /api/hierarchy/oc/:id/configuration-items — CIs under an OC
+  app.get<{ Params: { id: string } }>(
+    "/hierarchy/oc/:id/configuration-items",
+    async (request) => {
+      return fetchCisByOc(request.params.id);
+    },
+  );
+
+  // GET /api/hierarchy/oc/:id/delivery-readiness-checkpoints — DRCs under an OC
+  app.get<{ Params: { id: string } }>(
+    "/hierarchy/oc/:id/delivery-readiness-checkpoints",
+    async (request) => {
+      return fetchDrcsByOc(request.params.id);
+    },
+  );
+
+  // GET /api/hierarchy/vs/:id/document — VS document with BC list
+  app.get<{ Params: { id: string } }>("/hierarchy/vs/:id/document", async (request, reply) => {
+    const doc = await fetchVsDocument(request.params.id);
+    if (!doc) return reply.code(404).send({ error: "Not found" });
+    return doc;
+  });
+
+  // GET /api/hierarchy/bc/:id/document — BC document with OC list
+  app.get<{ Params: { id: string } }>("/hierarchy/bc/:id/document", async (request, reply) => {
+    const doc = await fetchBcDocument(request.params.id);
+    if (!doc) return reply.code(404).send({ error: "Not found" });
+    return doc;
+  });
+
+  // GET /api/hierarchy/bp/:id/document — BP document with CIs, DRCs, reviews
+  app.get<{ Params: { id: string } }>("/hierarchy/bp/:id/document", async (request, reply) => {
+    const doc = await fetchBpDocument(request.params.id);
+    if (!doc) return reply.code(404).send({ error: "Not found" });
+    return doc;
+  });
 }

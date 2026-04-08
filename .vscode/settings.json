@@ -1,3 +1,16 @@
 {
-    "makefile.configureOnOpen": false
+    "makefile.configureOnOpen": false,
+    "markdownlint.ignore": [
+        "**/node_modules/**",
+        "**/dist/**",
+        "**/build/**",
+        "**/coverage/**"
+    ],
+    "markdownlint.lintWorkspaceGlobs": [
+        "**/*.md",
+        "!**/node_modules/**",
+        "!**/dist/**",
+        "!**/build/**",
+        "!**/coverage/**"
+    ]
 }

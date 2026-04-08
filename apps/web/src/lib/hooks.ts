@@ -181,3 +181,474 @@ export function useResolveFlag() {
     },
   });
 }
+
+// --- Content update mutations ---
+const CONTENT_TYPE_PATHS: Record<string, string> = {
+  business_process: "business-processes",
+  configuration_item: "configuration-items",
+  delivery_readiness_checkpoint: "delivery-readiness-checkpoints",
+  operational_capability: "operational-capabilities",
+};
+
+interface ContentUpdateResult {
+  entity: Record<string, unknown>;
+  reset_fields: string[];
+}
+
+export function useUpdateContent() {
+  const queryClient = useQueryClient();
+  return useMutation<
+    ContentUpdateResult,
+    Error,
+    { entityType: string; entityId: string; fields: Record<string, unknown> }
+  >({
+    mutationFn: (params) => {
+      const pathSegment = CONTENT_TYPE_PATHS[params.entityType];
+      if (!pathSegment) throw new Error(`Unknown entity type: ${params.entityType}`);
+      return apiFetch(`/content/${pathSegment}/${params.entityId}`, {
+        method: "PUT",
+        body: JSON.stringify(params.fields),
+      });
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["oc"] });
+      void queryClient.invalidateQueries({ queryKey: ["review"] });
+      void queryClient.invalidateQueries({ queryKey: ["hierarchy"] });
+    },
+  });
+}
+
+// --- Content fetching for CI and DRC lists ---
+export interface CiWithReviews {
+  id: string;
+  external_id: string | null;
+  title: string;
+  configuration_object: string | null;
+  notes: string | null;
+  display_order: number;
+  business_process_id: string;
+  bp_title: string;
+  reviews: ContentReview[];
+}
+
+export interface DrcWithReviews {
+  id: string;
+  external_id: string | null;
+  title: string;
+  checkpoint_question: string | null;
+  remediation_hint: string | null;
+  display_order: number;
+  business_process_id: string;
+  bp_title: string;
+  reviews: ContentReview[];
+}
+
+export function useCisByOc(ocId: string | null) {
+  return useQuery<CiWithReviews[]>({
+    queryKey: ["oc", ocId, "cis"],
+    queryFn: () => apiFetch(`/hierarchy/oc/${ocId}/configuration-items`),
+    enabled: !!ocId,
+  });
+}
+
+export function useDrcsByOc(ocId: string | null) {
+  return useQuery<DrcWithReviews[]>({
+    queryKey: ["oc", ocId, "drcs"],
+    queryFn: () => apiFetch(`/hierarchy/oc/${ocId}/delivery-readiness-checkpoints`),
+    enabled: !!ocId,
+  });
+}
+
+// --- Document-level fetching ---
+
+export interface VsDocData {
+  id: string;
+  external_id: string | null;
+  title: string;
+  description: string | null;
+  business_capabilities: Array<{
+    id: string;
+    external_id: string | null;
+    title: string;
+    oc_count: number;
+    completeness_pct: number;
+  }>;
+}
+
+export interface BcDocData {
+  id: string;
+  external_id: string | null;
+  title: string;
+  description: string | null;
+  vs_title: string;
+  vs_id: string;
+  operational_capabilities: Array<{
+    id: string;
+    external_id: string | null;
+    title: string;
+    bp_count: number;
+    completeness_pct: number;
+    flag_count: number;
+  }>;
+}
+
+export interface ScreenObject {
+  id: string;
+  screen_name: string;
+  product_id: string | null;
+  primary_user_actions: string[];
+  key_objects_displayed: string[];
+  display_order: number;
+  business_process_id: string;
+}
+
+export interface BpDocData {
+  id: string;
+  external_id: string | null;
+  title: string;
+  description: string | null;
+  notes: string | null;
+  workflow_steps: string | null;
+  group_label: string | null;
+  display_order: number;
+  operational_capability_id: string;
+  oc_title: string;
+  oc_id: string;
+  oc_external_id: string | null;
+  bc_title: string;
+  bc_id: string;
+  vs_title: string;
+  vs_id: string;
+  reviews: ContentReview[];
+  configuration_items: Array<CiWithReviews>;
+  delivery_readiness_checkpoints: Array<DrcWithReviews>;
+  screens_objects: Array<ScreenObject>;
+}
+
+export function useVsDocument(id: string | null) {
+  return useQuery<VsDocData>({
+    queryKey: ["vs", id, "document"],
+    queryFn: () => apiFetch(`/hierarchy/vs/${id}/document`),
+    enabled: !!id,
+  });
+}
+
+export function useBcDocument(id: string | null) {
+  return useQuery<BcDocData>({
+    queryKey: ["bc", id, "document"],
+    queryFn: () => apiFetch(`/hierarchy/bc/${id}/document`),
+    enabled: !!id,
+  });
+}
+
+export function useBpDocument(id: string | null) {
+  return useQuery<BpDocData>({
+    queryKey: ["bp", id, "document"],
+    queryFn: () => apiFetch(`/hierarchy/bp/${id}/document`),
+    enabled: !!id,
+  });
+}
+
+// --- References ---
+
+export interface EntityReference {
+  id: string;
+  entity_type: string;
+  entity_id: string;
+  title: string;
+  url: string | null;
+  source_type: string;
+  description: string | null;
+  display_order: number;
+  created_by: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export function useReferences(entityType: string | null, entityId: string | null) {
+  return useQuery<EntityReference[]>({
+    queryKey: ["references", entityType, entityId],
+    queryFn: () => apiFetch(`/references/${entityType}/${entityId}`),
+    enabled: !!entityType && !!entityId,
+  });
+}
+
+export function useCreateReference() {
+  const queryClient = useQueryClient();
+  return useMutation<EntityReference, Error, {
+    entity_type: string;
+    entity_id: string;
+    title: string;
+    url?: string | null;
+    source_type: string;
+    description?: string | null;
+  }>({
+    mutationFn: (params) =>
+      apiFetch("/references", {
+        method: "POST",
+        body: JSON.stringify(params),
+      }),
+    onSuccess: (_data, vars) => {
+      void queryClient.invalidateQueries({ queryKey: ["references", vars.entity_type, vars.entity_id] });
+    },
+  });
+}
+
+export function useUpdateReference() {
+  const queryClient = useQueryClient();
+  return useMutation<EntityReference, Error, {
+    id: string;
+    fields: {
+      title?: string;
+      url?: string | null;
+      source_type?: string;
+      description?: string | null;
+    };
+  }>({
+    mutationFn: (params) =>
+      apiFetch(`/references/${params.id}`, {
+        method: "PUT",
+        body: JSON.stringify(params.fields),
+      }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["references"] });
+    },
+  });
+}
+
+export function useDeleteReference() {
+  const queryClient = useQueryClient();
+  return useMutation<{ ok: boolean }, Error, string>({
+    mutationFn: (id) =>
+      apiFetch(`/references/${id}`, { method: "DELETE" }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["references"] });
+    },
+  });
+}
+
+// --- Content variants ---
+
+export interface ContentVariant {
+  id: string;
+  entity_type: string;
+  entity_id: string;
+  region_code: string;
+  locale_code: string;
+  field_name: string;
+  value: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export function useVariants(entityType: string | null, entityId: string | null) {
+  return useQuery<ContentVariant[]>({
+    queryKey: ["variants", entityType, entityId],
+    queryFn: () => apiFetch(`/variants/${entityType}/${entityId}`),
+    enabled: !!entityType && !!entityId,
+  });
+}
+
+export function useUpsertVariant() {
+  const queryClient = useQueryClient();
+  return useMutation<ContentVariant, Error, {
+    entity_type: string;
+    entity_id: string;
+    region_code: string;
+    locale_code: string;
+    field_name: string;
+    value: string;
+  }>({
+    mutationFn: (params) =>
+      apiFetch("/variants", { method: "PUT", body: JSON.stringify(params) }),
+    onSuccess: (_d, vars) => {
+      void queryClient.invalidateQueries({ queryKey: ["variants", vars.entity_type, vars.entity_id] });
+    },
+  });
+}
+
+export function useDeleteVariant() {
+  const queryClient = useQueryClient();
+  return useMutation<{ ok: boolean }, Error, string>({
+    mutationFn: (id) => apiFetch(`/variants/${id}`, { method: "DELETE" }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["variants"] });
+    },
+  });
+}
+
+// --- Region applicability ---
+
+export function useNodeRegions(entityType: string | null, entityId: string | null) {
+  return useQuery<{ applicable_regions: string[] }>({
+    queryKey: ["regions", entityType, entityId],
+    queryFn: () => apiFetch(`/regions/${entityType}/${entityId}`),
+    enabled: !!entityType && !!entityId,
+  });
+}
+
+export function useSetNodeRegions() {
+  const queryClient = useQueryClient();
+  return useMutation<{ applicable_regions: string[] }, Error, {
+    entity_type: string;
+    entity_id: string;
+    applicable_regions: string[];
+  }>({
+    mutationFn: (params) =>
+      apiFetch(`/regions/${params.entity_type}/${params.entity_id}`, {
+        method: "PUT",
+        body: JSON.stringify({ applicable_regions: params.applicable_regions }),
+      }),
+    onSuccess: (_d, vars) => {
+      void queryClient.invalidateQueries({ queryKey: ["regions", vars.entity_type, vars.entity_id] });
+    },
+  });
+}
+
+// --- AI generation ---
+
+export function useAiFeatureEnabled() {
+  return useQuery<{ enabled: boolean }>({
+    queryKey: ["ai-generate", "status"],
+    queryFn: () => apiFetch("/ai-generate/status"),
+    staleTime: 5 * 60 * 1000,
+  });
+}
+
+interface AiGenerateResponse {
+  generated: {
+    configuration_items: Array<{
+      id: string;
+      title: string;
+      configuration_object: string | null;
+      notes: string | null;
+      display_order: number;
+    }>;
+    delivery_readiness_checkpoints: Array<{
+      id: string;
+      title: string;
+      checkpoint_question: string | null;
+      remediation_hint: string | null;
+      display_order: number;
+    }>;
+  };
+  token_usage: { input_tokens: number; output_tokens: number };
+}
+
+export function useAiGenerate() {
+  const queryClient = useQueryClient();
+  return useMutation<
+    AiGenerateResponse,
+    Error,
+    { bpId: string; ci_count?: number; drc_count?: number }
+  >({
+    mutationFn: (params) =>
+      apiFetch(`/ai-generate/bp/${params.bpId}`, {
+        method: "POST",
+        body: JSON.stringify({
+          ci_count: params.ci_count ?? 5,
+          drc_count: params.drc_count ?? 3,
+        }),
+      }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["oc"] });
+      void queryClient.invalidateQueries({ queryKey: ["review"] });
+      void queryClient.invalidateQueries({ queryKey: ["hierarchy"] });
+    },
+  });
+}
+
+// --- Quality dashboard ---
+
+export interface BcCoverage {
+  id: string;
+  external_id: string | null;
+  title: string;
+  completeness_pct: number;
+  confirmed_count: number;
+  total_count: number;
+  flag_count: number;
+}
+
+export interface VsCoverage {
+  id: string;
+  external_id: string | null;
+  title: string;
+  completeness_pct: number;
+  business_capabilities: BcCoverage[];
+}
+
+export interface CoverageResponse {
+  value_streams: VsCoverage[];
+}
+
+export interface FlagEntry {
+  entity_type: string;
+  entity_id: string;
+  field_name: string;
+  flag_note: string | null;
+  reviewed_at: string;
+  reviewer: { id: string; name: string };
+  location: {
+    oc_id: string;
+    oc_title: string;
+    oc_external_id: string | null;
+    bc_title: string;
+    vs_title: string;
+    bp_title: string | null;
+  };
+}
+
+export interface FlagsResponse {
+  total: number;
+  flags: FlagEntry[];
+}
+
+export interface HealthSummary {
+  ocs_without_bps: number;
+  bps_without_cis: number;
+  bps_without_drcs: number;
+  bps_null_description: number;
+  bps_null_notes: number;
+  ocs_null_lineage: number;
+  total_ocs: number;
+  total_bps: number;
+}
+
+export interface OcHealth {
+  id: string;
+  external_id: string | null;
+  title: string;
+  bp_count: number;
+  avg_ci_per_bp: number;
+  avg_drc_per_bp: number;
+  has_lineage: boolean;
+  completeness_pct: number;
+  flag_count: number;
+}
+
+export interface HealthResponse {
+  summary: HealthSummary;
+  ocs: OcHealth[];
+}
+
+export function useQualityCoverage() {
+  return useQuery<CoverageResponse>({
+    queryKey: ["quality", "coverage"],
+    queryFn: () => apiFetch("/quality/coverage"),
+  });
+}
+
+export function useQualityFlags() {
+  return useQuery<FlagsResponse>({
+    queryKey: ["quality", "flags"],
+    queryFn: () => apiFetch("/quality/flags"),
+  });
+}
+
+export function useQualityHealth() {
+  return useQuery<HealthResponse>({
+    queryKey: ["quality", "health"],
+    queryFn: () => apiFetch("/quality/health"),
+  });
+}

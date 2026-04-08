@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { BpWithReviews } from "../lib/hooks";
 import { ContentBlock } from "./ContentBlock";
+import { WorkflowStepsEditor, parseSteps } from "./WorkflowStepsEditor";
 
 interface Props {
   bps: BpWithReviews[];
@@ -66,12 +67,11 @@ export function BpChildrenTab({ bps }: Props) {
                       />
                     )}
                     {bp.workflow_steps && (
-                      <ContentBlock
+                      <WorkflowStepsEditor
                         entityType="business_process"
                         entityId={bp.id}
-                        fieldName="workflow_steps"
+                        steps={parseSteps(bp.workflow_steps)}
                         label="Workflow Steps"
-                        content={bp.workflow_steps}
                         review={bp.reviews.find((r) => r.field_name === "workflow_steps") ?? null}
                       />
                     )}

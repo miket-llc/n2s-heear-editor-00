@@ -3,6 +3,9 @@ import { Routes, Route, Navigate } from "react-router-dom";
 import { useCurrentUser } from "./lib/hooks";
 import { useAppStore } from "./store/app-store";
 import { AppLayout } from "./components/AppLayout";
+import { ImportPage } from "./components/ImportPage";
+import { ExportPage } from "./components/ExportPage";
+import { QualityPage } from "./components/QualityPage";
 
 export function App() {
   const { data: user, isLoading, error } = useCurrentUser();
@@ -34,6 +37,9 @@ export function App() {
       <Route path="/" element={<Navigate to="/queue" replace />} />
       <Route path="/queue" element={<AppLayout />} />
       <Route path="/oc/:id" element={<AppLayout />} />
+      <Route path="/import" element={<ImportPage />} />
+      <Route path="/export" element={<ExportPage />} />
+      <Route path="/quality" element={<QualityPage />} />
     </Routes>
   );
 }

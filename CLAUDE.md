@@ -6,6 +6,29 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 HEEAR Editor is a web-based content management platform for Ellucian's HEEAR 3.0 Unified Capability Model — a hierarchical taxonomy of ~6,500 higher education ERP capability nodes. The primary user is an SME reviewer who reviews AI-generated content, confirms or flags it, and works through a queue of assigned Operational Capabilities.
 
+## Why This Exists
+
+3,000 institutions. 21 million students. Every Ellucian ERP implementation touches financial aid, student records, payroll, advising. When implementations go wrong — misconfigured chart of accounts, wrong fee assessment sequencing — students feel it. The consultants who prevent those failures are a small, aging population. Their knowledge lives in their heads. HEEAR 3.0 extracts that knowledge before it retires.
+
+The loop: **AI generates** draft content → **domain expert corrects** it in this editor → **model improves** → **AI gets better** → better implementations → better outcomes for students. The downstream consumer is the N2S Active Playbook, used by consultants on live implementations.
+
+## Strategic Priorities
+
+Three capabilities close the loop. Build them in this order:
+
+### 1. AI Authoring Panel (highest leverage)
+The HEEAR model has an AI generation capability (Functional Audit GPT) that currently operates outside the editor via Excel/Python pipeline. The editor should be where authoring happens. An admin opens a sparse OC, clicks "Generate draft content," the panel calls the Anthropic API with structured prompts, and draft CIs/DRCs/S&Os appear as unreviewed content blocks. The domain expert reviews in place. No Excel roundtrip. The content state system is already built to receive unreviewed content.
+
+- **Target component:** `OcDoc.tsx` (the actual OC editor — note: `OcEditor.tsx` exists but is dead code, not rendered by AppLayout)
+- **API:** Anthropic Messages API, claude-sonnet-4-20250514, max_tokens 4000. Key via env var.
+- **Prompt foundation:** HEEAR schema rules + OC context (title, existing BPs, hierarchy position)
+
+### 2. Downstream Read API
+The Active Playbook currently seeds from exported Excel. The editor should expose a read-only API surface with API key auth so the Playbook queries live data. When a reviewer confirms a correction at 2pm, a consultant sees it at 3pm.
+
+### 3. SME Assignment Workflow
+OC assignments exist as a DB concept (`review_assignments` table) but there are no API endpoints to create/update them. No admin UI. Build: assignment manager, deadline tracking, progress dashboard, notification polling.
+
 ## Tech Stack
 
 - **Monorepo:** npm workspaces (`apps/api`, `apps/web`, `packages/shared`)
@@ -75,19 +98,55 @@ Route handler (thin) → Service (business logic) → Repository (DB queries)
 ### Database
 
 - Custom migration runner (`apps/api/src/migrate.ts`) — forward-only, transactional, tracks applied migrations in `_migrations` table.
-- Migration SQL files in `apps/api/migrations/` (6 files, numbered sequentially).
+- Migration SQL files in `apps/api/migrations/` (7 files, numbered sequentially).
 - No Drizzle schema files — raw SQL migrations are source of truth.
 
 ### Shared Package (`@heear/shared`)
 
 Zod schemas for all 8 entity types with Create/Update variants, content variants, auth types (`User`, `UserRole`), review state types, and constants (`ENTITY_TYPES`, `REGION_CODES`, `HEEAR_ID_PREFIXES`). Build order matters: shared must build before apps.
 
+### API Route Groups
+
+Routes registered in `apps/api/src/routes/index.ts`, all under `/api` prefix. Swagger UI available at `/docs` in dev.
+
+| Route file | Scope |
+|------------|-------|
+| `health.ts` | Health check |
+| `auth.ts` | Current user (`/auth/me`) |
+| `hierarchy.ts` | Tree, node detail, OC detail, CI/DRC lists, documents |
+| `review.ts` | Content reviews, state changes, flags, queue, summaries |
+| `content.ts` | Field-level updates for BP, CI, DRC, OC |
+| `import-export.ts` | Workbook parse, commit, history, crosswalk, export |
+| `quality.ts` | Coverage, flags, health metrics |
+| `references.ts` | External source references CRUD |
+| `variants.ts` | Region-specific content variants, region endpoints |
+
 ### Web App (`apps/web`)
 
 - Path alias: `@/*` maps to `./src/*`
-- API proxy: `/api` routes to `localhost:3000` in dev
-- State: Zustand for UI state, TanStack Query for server state (5min stale time)
+- API proxy: `/api` routes to `localhost:3000` in dev (Vite proxy)
+- State: Zustand for UI state (`store/app-store.ts`), TanStack Query for server state (5min stale time)
 - Dark mode by default, shadcn/ui-compatible Tailwind config with HSL CSS variables
+
+**Routes** (react-router-dom v7 in `App.tsx`):
+- `/` → redirects to `/queue`
+- `/queue` → AppLayout with QueueNavigator (default view)
+- `/oc/:id` → AppLayout with OC editor
+- `/import` → Workbook upload + diff preview + commit
+- `/export` → Export scope/region selector
+- `/quality` → Quality metrics dashboard
+
+**Key layout**: `AppLayout` = resizable Navigator panel (left) + document panel (right). Navigator toggles between Queue mode (grouped by review status) and Hierarchy mode (tree view). Document panel renders entity-specific views (`OcDoc`, `BPDoc`, `ValueStreamDoc`, `BusinessCapabilityDoc`).
+
+### Content Review System
+
+Field-level 3-state machine (`content_reviews` table): **unreviewed** → **confirmed** | **flagged**. Reviewable entity types: `business_process`, `configuration_item`, `delivery_readiness_checkpoint`. Reviewable fields: `description`, `notes`, `workflow_steps`, `checkpoint_question`, `remediation_hint`, `configuration_object`. Flags carry a `flag_note` and can be resolved. Review assignments tie an OC to a reviewer with status tracking (`not_started` → `in_progress` → `complete`).
+
+### Auth Dev User
+
+When `AUTH_BYPASS=true`, the auth plugin injects a hardcoded user on every request:
+- ID: `00000000-0000-0000-0000-000000000001`, Role: `reviewer`
+- Name: Dr. Janet Rodriguez, Email: `j.rodriguez@ellucian.dev`
 
 ## Non-Negotiable Standards
 
@@ -110,6 +169,20 @@ The approved UI mockup is at `docs/mockups/oc-editor-v2.html` (open in browser).
 - **Navigator**: Queue mode (default, grouped by status) and Hierarchy mode toggle
 - Color-coded badges: VS=cyan, BC=violet, OC=emerald, BP=amber
 
+## Current State (as of 2025-04-08 audit)
+
+**What works:** Content review 3-state machine, inline editing (BP/CI/DRC/OC), import/export pipeline, quality dashboard (real queries, not stubs), markdown rendering in content blocks, references system (7 source types), screens & objects in BP docs, 45+ integration tests passing, lint clean, zero TS errors.
+
+**Known issues:**
+- `OcEditor.tsx` is dead code — `OcDoc.tsx` is the active editor (AppLayout renders OcDoc, not OcEditor)
+- Two routing systems coexist: `activeOcId` (legacy) and `selectedNode` (new) in Zustand store — causes confusing branching in AppLayout
+- All BPs + CIs + DRCs load upfront per OC, even when collapsed — no pagination
+- Flag notes are write-once (must resolve and re-flag to change)
+- No visible audit trail in UI (audit_log table exists but no query endpoint or UI)
+- SQL injection risk in `export.service.ts` (region string interpolation) and `hierarchy.repository.ts` (`sql.raw()` with interpolated id in `getNodeById`)
+
+**API gaps vs Phase 1 spec:** ~50% built. Missing: hierarchy CRUD (POST/PUT/DELETE), leaf entity create/delete, assignment management endpoints, audit log query, vocabulary/role lookups, integration points in BP document response.
+
 ## Key Reference Files
 
 | File | Purpose |
@@ -120,6 +193,37 @@ The approved UI mockup is at `docs/mockups/oc-editor-v2.html` (open in browser).
 | `packages/shared/src/schemas/hierarchy.ts` | Entity Zod schemas (API contract) |
 | `apps/api/src/seed/index.ts` | Seed orchestrator (Excel → DB) |
 
+## Testing
+
+- **Framework:** Vitest 2 + Supertest for HTTP-level integration tests
+- **Prerequisites:** Database must be running, migrated, and seeded (`make db && make migrate && make seed`)
+- **Run all:** `make test` or `npm test`
+- **Run single file:** `npx vitest run apps/api/src/routes/review.integration.test.ts`
+- **Watch mode:** `npm run test:watch`
+- **File conventions:** `*.test.ts` for unit/repository tests, `*.integration.test.ts` for full route tests (colocated next to the file being tested)
+- Tests connect to the real dev database (no mocks) — test files import `postgres` directly and query against `DATABASE_URL`
+
+## TypeScript
+
+- **Strict mode** with `noUncheckedIndexedAccess: true` — array/object index access returns `T | undefined`, requiring explicit narrowing
+- **Project references:** root `tsconfig.json` references shared → api + web. Run `tsc -b` for incremental builds
+- **Build order:** `packages/shared` must build first (`npm run build -w packages/shared`). The root `npm run build` handles this automatically
+- **ESLint:** flat config (`eslint.config.js`), extends `tseslint.configs.strict`. `no-explicit-any: error`, unused vars allowed only with `_` prefix
+
 ## Environment
 
 Copy `.env.example` to `.env`. Key vars: `DATABASE_URL`, `API_PORT` (3000), `AUTH_BYPASS` (true for dev), `VITE_API_URL`.
+
+Config validated at startup via Zod in `apps/api/src/config.ts`.
+
+## Success Criteria
+
+The model is complete when every one of 87 OCs has:
+- At least 3 BPs with descriptions, notes, and workflow steps confirmed
+- CI density: average 10+ CIs per BP
+- DRC density: average 5+ DRCs per BP
+- Lineage bar populated (HEEAR 2.0, Product Team, EDUCAUSE names)
+- Region applicability set
+- Zero flagged content blocks
+
+The AI authoring panel is the only path to closing that gap at scale.

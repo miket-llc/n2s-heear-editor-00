@@ -114,3 +114,32 @@ The `content_reviews` table tracks field-level review state for the SME workflow
 | `GET` | `/api/review/queue?user_id=` | — | `{ flagged, in_progress, not_started, complete }` | Reviewer queue grouped by urgency |
 
 All mutating endpoints write to `audit_log` and require authentication (`request.user`).
+
+## Content Editing API Endpoints
+
+| Method | Path | Request Body | Response | Description |
+|--------|------|-------------|----------|-------------|
+| `PUT` | `/api/content/business-processes/:id` | `{ description?, notes?, workflow_steps? }` | `{ entity, reset_fields }` | Update BP content fields |
+| `PUT` | `/api/content/configuration-items/:id` | `{ notes?, configuration_object? }` | `{ entity, reset_fields }` | Update CI content fields |
+| `PUT` | `/api/content/delivery-readiness-checkpoints/:id` | `{ checkpoint_question?, remediation_hint? }` | `{ entity, reset_fields }` | Update DRC content fields |
+| `PUT` | `/api/content/operational-capabilities/:id` | `{ title?, description? }` | `{ entity, reset_fields }` | Update OC title and description |
+
+All four endpoints validate with Zod, write to `audit_log`, and return the updated entity. `reset_fields` lists any fields whose review state was reset from `confirmed` to `unreviewed` due to the content change. Flagged fields are preserved — only confirmed reviews are auto-reset.
+
+## Import API Endpoints
+
+| Method | Path | Request | Response | Description |
+|--------|------|---------|----------|-------------|
+| `POST` | `/api/import/parse` | multipart/form-data, field: `file` (.xlsx) | `{ valid, errors, diff }` | Parse workbook, validate integrity, return diff against DB |
+| `POST` | `/api/import/commit` | `{ import_id, delete_ids? }` | `{ counts: { inserted, updated, skipped, flagged_removed } }` | Commit a previously parsed diff. `delete_ids` is an optional array of entity UUIDs to soft-delete |
+| `GET` | `/api/import/history` | — | `ImportRecord[]` | Recent import history from audit log |
+
+The parsed diff is cached server-side for **30 minutes** keyed by `import_id`. If the user has not committed by then, they must re-parse. On commit: new entities get `unreviewed` content_reviews; changed fields on confirmed entities reset to `unreviewed`; flagged fields are preserved.
+
+## Export API Endpoint
+
+| Method | Path | Request Body | Response | Description |
+|--------|------|-------------|----------|-------------|
+| `POST` | `/api/export` | `{ scope: 'full' \| { type, id }, region: 'all' \| 'US' \| 'CA' \| 'UK' \| 'LAC' }` | `.xlsx` file download | Generate HEEAR workbook in canonical format |
+
+Export produces sheets: Business Processes, Configuration Items, Delivery Readiness Checkpoints, Screens & Objects, Integration Points. Column structure matches the canonical seed workbooks.

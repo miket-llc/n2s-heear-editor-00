@@ -1,11 +1,10 @@
-import { useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { useAppStore } from "../store/app-store";
 import type { OcDetail } from "../lib/hooks";
 
 export function TopBar({ ocDetail }: { ocDetail: OcDetail | null }) {
   const user = useAppStore((s) => s.user);
   const setNavigatorMode = useAppStore((s) => s.setNavigatorMode);
-  const navigate = useNavigate();
 
   const initials = user
     ? user.display_name
@@ -16,15 +15,8 @@ export function TopBar({ ocDetail }: { ocDetail: OcDetail | null }) {
         .toUpperCase()
     : "";
 
-  const handleVsClick = () => {
+  const handleBreadcrumbClick = () => {
     setNavigatorMode("hierarchy");
-    navigate("/queue");
-  };
-
-  const handleBcClick = () => {
-    if (!ocDetail) return;
-    setNavigatorMode("hierarchy");
-    navigate("/queue");
   };
 
   return (
@@ -34,18 +26,25 @@ export function TopBar({ ocDetail }: { ocDetail: OcDetail | null }) {
       </div>
       {ocDetail && (
         <div className="breadcrumb">
-          <button type="button" className="breadcrumb-item breadcrumb-btn" onClick={handleVsClick}>
+          <Link to="/queue" className="breadcrumb-item breadcrumb-btn" onClick={handleBreadcrumbClick}>
             {ocDetail.vs_title}
-          </button>
+          </Link>
           <span className="breadcrumb-sep">&rsaquo;</span>
-          <button type="button" className="breadcrumb-item breadcrumb-btn" onClick={handleBcClick}>
+          <Link to="/queue" className="breadcrumb-item breadcrumb-btn" onClick={handleBreadcrumbClick}>
             {ocDetail.bc_title}
-          </button>
+          </Link>
           <span className="breadcrumb-sep">&rsaquo;</span>
           <span className="breadcrumb-current">{ocDetail.title}</span>
         </div>
       )}
       <div className="topbar-spacer" />
+      <div className="topbar-nav">
+        <Link to="/import" className="topbar-nav-link">Import</Link>
+        <Link to="/export" className="topbar-nav-link">Export</Link>
+        {user?.role === "admin" && (
+          <Link to="/quality" className="topbar-nav-link">Quality</Link>
+        )}
+      </div>
       {user && (
         <div className="topbar-user">
           <div className="avatar">{initials}</div>

@@ -1,6 +1,7 @@
-import { useState, useEffect } from "react";
-import { useSetReviewState, useFlagContent, useResolveFlag } from "../lib/hooks";
+import { useState, useEffect, useRef, useCallback, useMemo } from "react";
+import { useSetReviewState, useFlagContent, useResolveFlag, useUpdateContent } from "../lib/hooks";
 import { useAppStore } from "../store/app-store";
+import { renderMarkdown } from "../lib/markdown";
 import type { ContentReview } from "../lib/hooks";
 
 interface Props {
@@ -10,6 +11,7 @@ interface Props {
   label: string;
   content: string;
   review: ContentReview | null;
+  onContentSaved?: (fieldName: string, newValue: string) => void;
 }
 
 export function ContentBlock({
@@ -19,6 +21,7 @@ export function ContentBlock({
   label,
   content,
   review,
+  onContentSaved,
 }: Props) {
   // Optimistic local state — updates instantly, syncs from server on refetch
   const [localState, setLocalState] = useState<"unreviewed" | "confirmed" | "flagged">(
@@ -30,11 +33,28 @@ export function ContentBlock({
   const [error, setError] = useState<string | null>(null);
   const user = useAppStore((s) => s.user);
 
+  // Editing state
+  const [isEditing, setIsEditing] = useState(false);
+  const [editValue, setEditValue] = useState(content);
+  const [localContent, setLocalContent] = useState(content);
+  const [saveStatus, setSaveStatus] = useState<"idle" | "saving" | "saved">("idle");
+  const [previewHtml, setPreviewHtml] = useState("");
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const debounceRef = useRef<ReturnType<typeof setTimeout>>();
+
   // Sync from server when review prop changes (after refetch)
   useEffect(() => {
     setLocalState(review?.state ?? "unreviewed");
     setLocalFlagNote(review?.flag_note ?? null);
   }, [review?.state, review?.flag_note]);
+
+  // Sync content from server
+  useEffect(() => {
+    setLocalContent(content);
+    if (!isEditing) {
+      setEditValue(content);
+    }
+  }, [content, isEditing]);
 
   // Clear error after 3 seconds
   useEffect(() => {
@@ -43,9 +63,41 @@ export function ContentBlock({
     return () => clearTimeout(t);
   }, [error]);
 
+  // Fade saved indicator
+  useEffect(() => {
+    if (saveStatus !== "saved") return;
+    const t = setTimeout(() => setSaveStatus("idle"), 2000);
+    return () => clearTimeout(t);
+  }, [saveStatus]);
+
+  // Auto-resize textarea
+  useEffect(() => {
+    if (isEditing && textareaRef.current) {
+      textareaRef.current.style.height = "auto";
+      textareaRef.current.style.height = `${String(textareaRef.current.scrollHeight)}px`;
+      textareaRef.current.focus();
+    }
+  }, [isEditing]);
+
+  // Debounced preview update
+  useEffect(() => {
+    if (!isEditing) return;
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    debounceRef.current = setTimeout(() => {
+      setPreviewHtml(renderMarkdown(editValue));
+    }, 150);
+    return () => {
+      if (debounceRef.current) clearTimeout(debounceRef.current);
+    };
+  }, [editValue, isEditing]);
+
+  // Render markdown for display mode
+  const displayHtml = useMemo(() => renderMarkdown(localContent), [localContent]);
+
   const setReviewState = useSetReviewState();
   const flagContent = useFlagContent();
   const resolveFlag = useResolveFlag();
+  const updateContent = useUpdateContent();
 
   const handleConfirm = () => {
     setLocalState("confirmed");
@@ -113,40 +165,160 @@ export function ContentBlock({
     );
   };
 
+  // --- Editing ---
+  const handleStartEdit = () => {
+    setEditValue(localContent);
+    setPreviewHtml(renderMarkdown(localContent));
+    setIsEditing(true);
+  };
+
+  const handleSave = useCallback(() => {
+    const trimmed = editValue;
+    if (trimmed === localContent) {
+      setIsEditing(false);
+      return;
+    }
+
+    // Optimistic update
+    const prevContent = localContent;
+    const prevState = localState;
+    setLocalContent(trimmed);
+    setIsEditing(false);
+    setSaveStatus("saving");
+
+    // If was confirmed, reset to unreviewed immediately
+    if (localState === "confirmed") {
+      setLocalState("unreviewed");
+    }
+
+    updateContent.mutate(
+      { entityType, entityId, fields: { [fieldName]: trimmed } },
+      {
+        onSuccess: () => {
+          setSaveStatus("saved");
+          onContentSaved?.(fieldName, trimmed);
+        },
+        onError: (e) => {
+          // Rollback
+          setLocalContent(prevContent);
+          setEditValue(prevContent);
+          setLocalState(prevState);
+          setSaveStatus("idle");
+          setError(e.message);
+        },
+      },
+    );
+  }, [editValue, localContent, localState, entityType, entityId, fieldName, updateContent, onContentSaved]);
+
+  const handleCancel = () => {
+    setEditValue(localContent);
+    setIsEditing(false);
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === "Escape") {
+      handleCancel();
+    }
+  };
+
+  const handleBlur = (e: React.FocusEvent) => {
+    // Don't save on blur if clicking Save or Cancel buttons
+    const related = e.relatedTarget as HTMLElement | null;
+    if (related?.closest(".edit-actions")) return;
+    // Don't save on blur if clicking within the preview pane
+    if (related?.closest(".md-preview")) return;
+    if (editValue !== localContent) {
+      handleSave();
+    } else {
+      setIsEditing(false);
+    }
+  };
+
   return (
     <div className={`content-block state-${localState}`}>
       <div className="content-block-header">
         <span className="section-label">{label}</span>
-        <span className={`state-chip ${localState}`}>{localState}</span>
-        <div className="state-actions">
-          {localState === "unreviewed" && (
-            <>
-              <button type="button" className="state-btn confirm" onClick={handleConfirm}>
-                Confirm
-              </button>
-              <button
-                type="button"
-                className="state-btn flag"
-                onClick={() => setShowFlagInput(true)}
-              >
-                Flag
-              </button>
-            </>
-          )}
-          {localState === "confirmed" && (
-            <button type="button" className="state-btn" onClick={handleUnmark}>
-              Unmark
+        <div className="content-block-header-right">
+          {saveStatus === "saving" && <span className="save-indicator saving">Saving...</span>}
+          {saveStatus === "saved" && <span className="save-indicator saved">Saved</span>}
+          <span className={`state-chip ${localState}`}>{localState}</span>
+          {!isEditing && (
+            <button
+              type="button"
+              className="edit-pencil"
+              onClick={handleStartEdit}
+              title="Edit"
+            >
+              &#x270E;
             </button>
           )}
-          {localState === "flagged" && (
-            <button type="button" className="state-btn confirm" onClick={handleResolve}>
-              Resolve
-            </button>
-          )}
+          <div className="state-actions">
+            {localState === "unreviewed" && (
+              <>
+                <button type="button" className="state-btn confirm" onClick={handleConfirm}>
+                  Confirm
+                </button>
+                <button
+                  type="button"
+                  className="state-btn flag"
+                  onClick={() => setShowFlagInput(true)}
+                >
+                  Flag
+                </button>
+              </>
+            )}
+            {localState === "confirmed" && (
+              <button type="button" className="state-btn" onClick={handleUnmark}>
+                Unmark
+              </button>
+            )}
+            {localState === "flagged" && (
+              <button type="button" className="state-btn confirm" onClick={handleResolve}>
+                Resolve
+              </button>
+            )}
+          </div>
         </div>
       </div>
 
-      <div className="description-content">{content}</div>
+      {isEditing ? (
+        <div className="md-editor">
+          <div className="md-editor-panes">
+            <textarea
+              ref={textareaRef}
+              className="md-source"
+              title={`Edit ${label}`}
+              value={editValue}
+              onChange={(e) => {
+                setEditValue(e.target.value);
+                // Auto-resize
+                e.target.style.height = "auto";
+                e.target.style.height = `${String(e.target.scrollHeight)}px`;
+              }}
+              onKeyDown={handleKeyDown}
+              onBlur={handleBlur}
+            />
+            <div
+              className="md-preview"
+              tabIndex={-1}
+              dangerouslySetInnerHTML={{ __html: previewHtml }}
+            />
+          </div>
+          <div className="edit-actions">
+            <button type="button" className="state-btn confirm" onClick={handleSave}>
+              Save
+            </button>
+            <button type="button" className="state-btn" onClick={handleCancel}>
+              Cancel
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div
+          className="md-rendered"
+          dangerouslySetInnerHTML={{ __html: displayHtml }}
+        />
+      )}
 
       {/* Flag input */}
       {showFlagInput && (
