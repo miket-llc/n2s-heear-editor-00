@@ -235,7 +235,7 @@ export function ContentBlock({
   };
 
   return (
-    <div className={`content-block state-${localState}`}>
+    <div className={`content-block state-${localState}`} role="region" aria-label={`${label}, review state: ${localState}`}>
       <div className="content-block-header">
         <span className="section-label">{label}</span>
         <div className="content-block-header-right">

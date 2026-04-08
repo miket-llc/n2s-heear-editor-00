@@ -99,13 +99,16 @@ export function AppLayout() {
 
   return (
     <div className="app-shell">
+      <a href="#main-content" className="skip-nav">Skip to main content</a>
       <TopBar ocDetail={selectedNode?.type === "operational_capability" ? (ocDetail ?? null) : null} />
       <div className="app-body" style={bodyStyle}>
-        <ErrorBoundary fallbackLabel="Navigator failed to load">
-          <Navigator activeOcId={ocId ?? null} />
-        </ErrorBoundary>
+        <nav className="navigator-landmark" aria-label="Document navigation">
+          <ErrorBoundary fallbackLabel="Navigator failed to load">
+            <Navigator activeOcId={ocId ?? null} />
+          </ErrorBoundary>
+        </nav>
         <ResizeHandle onResize={setNavigatorWidth} />
-        <main className="editor-panel">
+        <main id="main-content" className="editor-panel">
           <ErrorBoundary fallbackLabel="Document failed to load">
             {renderDocument()}
           </ErrorBoundary>

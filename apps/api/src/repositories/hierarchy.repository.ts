@@ -306,9 +306,11 @@ export async function getBpsByOc(ocId: string) {
 
 export async function getCisByOc(ocId: string) {
   return db.execute(sql`
-    SELECT ci.*, bp.title AS bp_title
+    SELECT ci.*, bp.title AS bp_title,
+           p.label AS product_label, p.code AS product_code
     FROM configuration_items ci
     JOIN business_processes bp ON bp.id = ci.business_process_id
+    LEFT JOIN products p ON p.id = ci.product_id
     WHERE bp.operational_capability_id = ${ocId}
       AND ci.deleted_at IS NULL
       AND bp.deleted_at IS NULL

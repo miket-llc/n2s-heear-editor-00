@@ -301,10 +301,11 @@ export function OcDoc({ detail }: { detail: OcDetail }) {
                     aria-expanded={isExpanded}
                     aria-label={isExpanded ? `Collapse ${bp.title}` : `Expand ${bp.title}`}
                   >
-                    <span className={`tree-chevron${isExpanded ? " open" : ""}`} aria-hidden="true">&#x25B8;</span>
+                    <svg className={`bp-chevron-icon${isExpanded ? " open" : ""}`} width="14" height="14" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                      <path d="M7 4l6 6-6 6" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/>
+                    </svg>
                   </button>
                   <span className={`child-state-dot ${state}`} aria-label={`Review state: ${state}`} />
-                  <span className="bp-list-id">{bp.external_id ?? ""}</span>
                   <button
                     type="button"
                     className="bp-list-title"
@@ -316,6 +317,7 @@ export function OcDoc({ detail }: { detail: OcDetail }) {
                     {bp.title}
                   </button>
                   <span className="bp-list-meta">
+                    {bp.external_id && <span className="bp-list-id">{bp.external_id}</span>}
                     <span className="child-stat">{bp.ci_count} CI</span>
                     <span className="child-stat">{bp.drc_count} DRC</span>
                   </span>

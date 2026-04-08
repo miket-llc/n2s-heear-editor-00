@@ -490,14 +490,15 @@ export async function parseHeearModel(
 
   for (const ci of ciQueue) {
     const ctId = ci.configType ? (ctMap.get(ci.configType) ?? null) : null;
+    const prodId = ci.product ? (prodByLabel.get(ci.product.toLowerCase()) ?? null) : null;
 
     await sql`
       INSERT INTO configuration_items (
         external_id, business_process_id, title,
-        config_type_id, configuration_object, notes, display_order
+        config_type_id, product_id, configuration_object, notes, display_order
       ) VALUES (
         ${ci.configId}, ${ci.bpUuid}, ${ci.configObject ?? ci.configId},
-        ${ctId}, ${ci.configObject}, ${ci.notes},
+        ${ctId}, ${prodId}, ${ci.configObject}, ${ci.notes},
         ${ci.seq ? parseInt(ci.seq, 10) : ciStats.inserted}
       )
       ON CONFLICT (external_id)
@@ -505,6 +506,7 @@ export async function parseHeearModel(
         business_process_id = EXCLUDED.business_process_id,
         title = EXCLUDED.title,
         config_type_id = EXCLUDED.config_type_id,
+        product_id = EXCLUDED.product_id,
         configuration_object = EXCLUDED.configuration_object,
         notes = EXCLUDED.notes
       RETURNING id
@@ -658,18 +660,21 @@ export async function parseHeearModel(
       continue;
     }
 
+    const soProdId = so.product ? (prodByLabel.get(so.product.toLowerCase()) ?? null) : null;
+
     await sql`
       INSERT INTO screens_objects (
-        external_id, business_process_id, screen_name,
+        external_id, business_process_id, screen_name, product_id,
         primary_user_actions, key_objects_displayed, display_order
       ) VALUES (
-        ${so.screenId}, ${primaryBpUuid}, ${so.screenName ?? so.screenId},
+        ${so.screenId}, ${primaryBpUuid}, ${so.screenName ?? so.screenId}, ${soProdId},
         ${sql.array(actionsList)}, ${sql.array(objectsList)}, ${soStats.inserted}
       )
       ON CONFLICT (external_id)
       DO UPDATE SET
         business_process_id = EXCLUDED.business_process_id,
         screen_name = EXCLUDED.screen_name,
+        product_id = EXCLUDED.product_id,
         primary_user_actions = EXCLUDED.primary_user_actions,
         key_objects_displayed = EXCLUDED.key_objects_displayed
       RETURNING id
