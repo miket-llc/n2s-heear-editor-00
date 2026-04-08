@@ -109,38 +109,43 @@ export function HierarchyNavigator({ filter }: Props) {
     };
 
     return (
-      <div key={node.id}>
+      <div key={node.id} role="treeitem" aria-expanded={hasChildren ? isExpanded : undefined} aria-level={depth + 1} aria-label={node.title}>
         <button
           type="button"
           className={`tree-item${isActive ? " tree-active" : ""}`}
           style={{ paddingLeft: `${String(12 + depth * 16)}px` }}
           onClick={handleClick}
+          aria-current={isActive ? "true" : undefined}
         >
           {hasChildren ? (
-            <span
+            <button
+              type="button"
               className={`tree-chevron${isExpanded ? " open" : ""}`}
               onClick={(e) => { e.stopPropagation(); toggle(node.id); }}
-              role="button"
-              tabIndex={-1}
-              onKeyDown={() => {}}
+              aria-label={isExpanded ? `Collapse ${node.title}` : `Expand ${node.title}`}
+              aria-expanded={isExpanded}
             >
               &#x25B8;
-            </span>
+            </button>
           ) : (
-            <span className="tree-chevron" />
+            <span className="tree-chevron" aria-hidden="true" />
           )}
           <span className={`tree-badge ${BADGE_CLASS[node.type] ?? ""}`}>
             {BADGE_LABEL[node.type] ?? ""}
           </span>
           <span className="tree-label">{node.title}</span>
           {node.child_count > 0 && (
-            <span className="tree-count">{node.child_count}</span>
+            <span className="tree-count" aria-label={`${String(node.child_count)} children`}>{node.child_count}</span>
           )}
         </button>
-        {isExpanded && visibleChildren?.map((child) => renderNode(child, depth + 1))}
+        {isExpanded && visibleChildren && (
+          <div role="group">
+            {visibleChildren.map((child) => renderNode(child, depth + 1))}
+          </div>
+        )}
       </div>
     );
   };
 
-  return <>{filteredTree.map((vs) => renderNode(vs, 0))}</>;
+  return <div role="tree" aria-label="Hierarchy navigation">{filteredTree.map((vs) => renderNode(vs, 0))}</div>;
 }

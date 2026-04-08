@@ -142,9 +142,11 @@ export function WorkflowStepsEditor({ entityType, entityId, steps: initialSteps,
       <div className="content-block-header">
         <span className="section-label">{label}</span>
         <div className="content-block-header-right">
-          {saveStatus === "saving" && <span className="save-indicator saving">Saving...</span>}
-          {saveStatus === "saved" && <span className="save-indicator saved">Saved</span>}
-          <span className={`state-chip ${localState}`}>{localState}</span>
+          <span aria-live="polite">
+            {saveStatus === "saving" && <span className="save-indicator saving">Saving...</span>}
+            {saveStatus === "saved" && <span className="save-indicator saved">Saved</span>}
+          </span>
+          <span className={`state-chip ${localState}`} aria-label={`Review state: ${localState}`}>{localState}</span>
         </div>
       </div>
 
@@ -159,7 +161,7 @@ export function WorkflowStepsEditor({ entityType, entityId, steps: initialSteps,
             onDrop={() => handleDrop(idx)}
             onDragEnd={handleDragEnd}
           >
-            <span className="step-drag-handle" title="Drag to reorder">&#x2630;</span>
+            <span className="step-drag-handle" title="Drag to reorder" aria-label="Drag to reorder" aria-hidden="true">&#x2630;</span>
             <span className="step-number">{idx + 1}.</span>
             {editingIdx === idx ? (
               <input
@@ -177,7 +179,8 @@ export function WorkflowStepsEditor({ entityType, entityId, steps: initialSteps,
                 onClick={() => handleStartEdit(idx)}
                 role="button"
                 tabIndex={0}
-                onKeyDown={(e) => { if (e.key === "Enter") handleStartEdit(idx); }}
+                aria-label={`Edit step ${String(idx + 1)}: ${step}`}
+                onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); handleStartEdit(idx); } }}
               >
                 {step}
               </span>
@@ -190,7 +193,7 @@ export function WorkflowStepsEditor({ entityType, entityId, steps: initialSteps,
         <div className="tab-placeholder">No workflow steps defined.</div>
       )}
 
-      {error && <div className="error-toast">{error}</div>}
+      {error && <div className="error-toast" role="alert">{error}</div>}
     </div>
   );
 }

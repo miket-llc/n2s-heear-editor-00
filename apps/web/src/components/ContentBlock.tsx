@@ -239,15 +239,17 @@ export function ContentBlock({
       <div className="content-block-header">
         <span className="section-label">{label}</span>
         <div className="content-block-header-right">
-          {saveStatus === "saving" && <span className="save-indicator saving">Saving...</span>}
-          {saveStatus === "saved" && <span className="save-indicator saved">Saved</span>}
-          <span className={`state-chip ${localState}`}>{localState}</span>
+          <span aria-live="polite" className="save-indicator-region">
+            {saveStatus === "saving" && <span className="save-indicator saving">Saving...</span>}
+            {saveStatus === "saved" && <span className="save-indicator saved">Saved</span>}
+          </span>
+          <span className={`state-chip ${localState}`} aria-label={`Review state: ${localState}`}>{localState}</span>
           {!isEditing && (
             <button
               type="button"
               className="edit-pencil"
               onClick={handleStartEdit}
-              title="Edit"
+              aria-label={`Edit ${label}`}
             >
               &#x270E;
             </button>
@@ -255,25 +257,26 @@ export function ContentBlock({
           <div className="state-actions">
             {localState === "unreviewed" && (
               <>
-                <button type="button" className="state-btn confirm" onClick={handleConfirm}>
+                <button type="button" className="state-btn confirm" onClick={handleConfirm} aria-label={`Confirm ${label}`}>
                   Confirm
                 </button>
                 <button
                   type="button"
                   className="state-btn flag"
                   onClick={() => setShowFlagInput(true)}
+                  aria-label={`Flag ${label}`}
                 >
                   Flag
                 </button>
               </>
             )}
             {localState === "confirmed" && (
-              <button type="button" className="state-btn" onClick={handleUnmark}>
+              <button type="button" className="state-btn" onClick={handleUnmark} aria-label={`Unmark ${label}`}>
                 Unmark
               </button>
             )}
             {localState === "flagged" && (
-              <button type="button" className="state-btn confirm" onClick={handleResolve}>
+              <button type="button" className="state-btn confirm" onClick={handleResolve} aria-label={`Resolve flag on ${label}`}>
                 Resolve
               </button>
             )}
@@ -364,7 +367,7 @@ export function ContentBlock({
 
       {/* Error toast */}
       {error && (
-        <div className="error-toast">{error}</div>
+        <div className="error-toast" role="alert">{error}</div>
       )}
     </div>
   );

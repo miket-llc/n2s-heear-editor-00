@@ -1,10 +1,11 @@
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { useAppStore } from "../store/app-store";
 import type { OcDetail } from "../lib/hooks";
 
 export function TopBar({ ocDetail }: { ocDetail: OcDetail | null }) {
   const user = useAppStore((s) => s.user);
   const setNavigatorMode = useAppStore((s) => s.setNavigatorMode);
+  const location = useLocation();
 
   const initials = user
     ? user.display_name
@@ -38,13 +39,13 @@ export function TopBar({ ocDetail }: { ocDetail: OcDetail | null }) {
         </div>
       )}
       <div className="topbar-spacer" />
-      <div className="topbar-nav">
-        <Link to="/import" className="topbar-nav-link">Import</Link>
-        <Link to="/export" className="topbar-nav-link">Export</Link>
+      <nav className="topbar-nav" aria-label="Main navigation">
+        <Link to="/import" className="topbar-nav-link" aria-current={location.pathname === "/import" ? "page" : undefined}>Import</Link>
+        <Link to="/export" className="topbar-nav-link" aria-current={location.pathname === "/export" ? "page" : undefined}>Export</Link>
         {user?.role === "admin" && (
-          <Link to="/quality" className="topbar-nav-link">Quality</Link>
+          <Link to="/quality" className="topbar-nav-link" aria-current={location.pathname === "/quality" ? "page" : undefined}>Quality</Link>
         )}
-      </div>
+      </nav>
       {user && (
         <div className="topbar-user">
           <div className="avatar">{initials}</div>
