@@ -77,4 +77,40 @@ heear-editor/
 
 ## Auth
 
-Local development uses `AUTH_BYPASS=true` which injects a hardcoded admin user. Production targets Ellucian SAML SSO.
+Local development uses `AUTH_BYPASS=true` which injects Dr. Janet Rodriguez (SME reviewer persona). Production targets Ellucian SAML SSO.
+
+## Content Reviews
+
+The `content_reviews` table tracks field-level review state for the SME workflow. Every reviewable content block carries a state, reviewer reference, and optional flag note.
+
+**Columns:** `id` (UUID PK), `entity_type` (VARCHAR), `entity_id` (UUID), `field_name` (VARCHAR), `state` (VARCHAR, CHECK: `unreviewed` | `confirmed` | `flagged`), `reviewer_id` (UUID FK → users), `flag_note` (TEXT), `resolved_at` (TIMESTAMPTZ), `resolved_by` (UUID FK → users), `created_at`, `updated_at`.
+
+**Unique constraint:** `(entity_type, entity_id, field_name)` — one review state per field per entity.
+
+**Three-state machine:**
+
+- `unreviewed` → `confirmed` (reviewer agrees with content)
+- `unreviewed` → `flagged` (reviewer disagrees, provides correction note via `flag_note`)
+- `flagged` → `unreviewed` (flag resolved, `flag_note` cleared, `resolved_at`/`resolved_by` set)
+- `confirmed` → `unreviewed` (reviewer unmarked)
+
+**Reviewable entity types and fields:**
+
+| entity_type                      | field_names                               |
+| -------------------------------- | ----------------------------------------- |
+| `business_process` | `description`, `notes`, `workflow_steps` |
+| `configuration_item` | `notes`, `configuration_object` |
+| `delivery_readiness_checkpoint` | `checkpoint_question`, `remediation_hint` |
+
+## Review API Endpoints
+
+| Method | Path | Request Body | Response | Description |
+|--------|------|-------------|----------|-------------|
+| `GET` | `/api/reviews?entity_type=&entity_id=` | — | `ContentReview[]` | Get all review states for an entity's fields |
+| `GET` | `/api/reviews/summary?oc_id=` | — | `{ confirmed, flagged, unreviewed, total }` | Aggregate review state for an OC |
+| `PUT` | `/api/review/state` | `{ entity_type, entity_id, field_name, state }` | `{ review: ContentReview }` | Set review state (upsert) |
+| `PUT` | `/api/review/flag` | `{ entity_type, entity_id, field_name, flag_note }` | `{ review: ContentReview }` | Flag a field (flag_note required) |
+| `DELETE` | `/api/review/flag` | `{ entity_type, entity_id, field_name }` | `{ review: ContentReview }` | Resolve a flag (reset to unreviewed) |
+| `GET` | `/api/review/queue?user_id=` | — | `{ flagged, in_progress, not_started, complete }` | Reviewer queue grouped by urgency |
+
+All mutating endpoints write to `audit_log` and require authentication (`request.user`).

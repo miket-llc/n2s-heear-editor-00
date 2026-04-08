@@ -10,6 +10,9 @@ interface AppState {
 
   activeOcId: string | null;
   setActiveOcId: (id: string | null) => void;
+
+  navigatorWidth: number;
+  setNavigatorWidth: (width: number) => void;
 }
 
 export const useAppStore = create<AppState>((set) => ({
@@ -21,4 +24,7 @@ export const useAppStore = create<AppState>((set) => ({
 
   activeOcId: null,
   setActiveOcId: (id) => set({ activeOcId: id }),
+
+  navigatorWidth: 300,
+  setNavigatorWidth: (width) => set({ navigatorWidth: width }),
 }));

@@ -117,18 +117,21 @@ async function seed(): Promise<void> {
   console.log("║       HEEAR Editor — Database Seed         ║");
   console.log("╚════════════════════════════════════════════╝\n");
 
-  // Seed dev admin user (idempotent)
+  // Seed dev reviewer user — Dr. Janet Rodriguez (idempotent)
   await sql`
     INSERT INTO users (id, email, display_name, role)
     VALUES (
       '00000000-0000-0000-0000-000000000001',
-      'admin@dev.local',
-      'Dev Admin',
-      'admin'
+      'j.rodriguez@ellucian.dev',
+      'Dr. Janet Rodriguez',
+      'reviewer'
     )
-    ON CONFLICT (id) DO NOTHING
+    ON CONFLICT (id) DO UPDATE SET
+      email = EXCLUDED.email,
+      display_name = EXCLUDED.display_name,
+      role = EXCLUDED.role
   `;
-  console.log("Dev admin user: OK\n");
+  console.log("Dev reviewer user (Dr. Janet Rodriguez): OK\n");
 
   const trackedTables = [
     "value_streams",

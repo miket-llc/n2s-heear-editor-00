@@ -1,8 +1,12 @@
+import { useNavigate } from "react-router-dom";
 import { useAppStore } from "../store/app-store";
 import type { OcDetail } from "../lib/hooks";
 
 export function TopBar({ ocDetail }: { ocDetail: OcDetail | null }) {
   const user = useAppStore((s) => s.user);
+  const setNavigatorMode = useAppStore((s) => s.setNavigatorMode);
+  const navigate = useNavigate();
+
   const initials = user
     ? user.display_name
         .split(" ")
@@ -12,6 +16,17 @@ export function TopBar({ ocDetail }: { ocDetail: OcDetail | null }) {
         .toUpperCase()
     : "";
 
+  const handleVsClick = () => {
+    setNavigatorMode("hierarchy");
+    navigate("/queue");
+  };
+
+  const handleBcClick = () => {
+    if (!ocDetail) return;
+    setNavigatorMode("hierarchy");
+    navigate("/queue");
+  };
+
   return (
     <div className="topbar">
       <div className="topbar-logo">
@@ -19,9 +34,13 @@ export function TopBar({ ocDetail }: { ocDetail: OcDetail | null }) {
       </div>
       {ocDetail && (
         <div className="breadcrumb">
-          <span className="breadcrumb-item">{ocDetail.vs_title}</span>
+          <button type="button" className="breadcrumb-item breadcrumb-btn" onClick={handleVsClick}>
+            {ocDetail.vs_title}
+          </button>
           <span className="breadcrumb-sep">&rsaquo;</span>
-          <span className="breadcrumb-item">{ocDetail.bc_title}</span>
+          <button type="button" className="breadcrumb-item breadcrumb-btn" onClick={handleBcClick}>
+            {ocDetail.bc_title}
+          </button>
           <span className="breadcrumb-sep">&rsaquo;</span>
           <span className="breadcrumb-current">{ocDetail.title}</span>
         </div>

@@ -4,9 +4,9 @@ import { config } from "../config.js";
 
 const DEV_ADMIN_USER: User = {
   id: "00000000-0000-0000-0000-000000000001",
-  email: "admin@dev.local",
-  display_name: "Dev Admin",
-  role: "admin",
+  email: "j.rodriguez@ellucian.dev",
+  display_name: "Dr. Janet Rodriguez",
+  role: "reviewer",
   created_at: "2024-01-01T00:00:00.000Z",
   updated_at: "2024-01-01T00:00:00.000Z",
 };

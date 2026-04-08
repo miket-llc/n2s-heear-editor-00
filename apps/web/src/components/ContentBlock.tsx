@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useSetReviewState, useFlagContent, useResolveFlag } from "../lib/hooks";
 import { useAppStore } from "../store/app-store";
 import type { ContentReview } from "../lib/hooks";
@@ -20,62 +20,106 @@ export function ContentBlock({
   content,
   review,
 }: Props) {
-  const state = review?.state ?? "unreviewed";
+  // Optimistic local state — updates instantly, syncs from server on refetch
+  const [localState, setLocalState] = useState<"unreviewed" | "confirmed" | "flagged">(
+    review?.state ?? "unreviewed",
+  );
+  const [localFlagNote, setLocalFlagNote] = useState<string | null>(review?.flag_note ?? null);
   const [showFlagInput, setShowFlagInput] = useState(false);
-  const [flagNote, setFlagNote] = useState("");
+  const [flagNoteInput, setFlagNoteInput] = useState("");
   const [error, setError] = useState<string | null>(null);
   const user = useAppStore((s) => s.user);
+
+  // Sync from server when review prop changes (after refetch)
+  useEffect(() => {
+    setLocalState(review?.state ?? "unreviewed");
+    setLocalFlagNote(review?.flag_note ?? null);
+  }, [review?.state, review?.flag_note]);
+
+  // Clear error after 3 seconds
+  useEffect(() => {
+    if (!error) return;
+    const t = setTimeout(() => setError(null), 3000);
+    return () => clearTimeout(t);
+  }, [error]);
 
   const setReviewState = useSetReviewState();
   const flagContent = useFlagContent();
   const resolveFlag = useResolveFlag();
 
   const handleConfirm = () => {
+    setLocalState("confirmed");
     setError(null);
     setReviewState.mutate(
       { entity_type: entityType, entity_id: entityId, field_name: fieldName, state: "confirmed" },
-      { onError: (e) => setError(e.message) },
+      {
+        onError: (e) => {
+          setLocalState(review?.state ?? "unreviewed");
+          setError(e.message);
+        },
+      },
     );
   };
 
   const handleUnmark = () => {
+    setLocalState("unreviewed");
     setError(null);
     setReviewState.mutate(
       { entity_type: entityType, entity_id: entityId, field_name: fieldName, state: "unreviewed" },
-      { onError: (e) => setError(e.message) },
+      {
+        onError: (e) => {
+          setLocalState(review?.state ?? "confirmed");
+          setError(e.message);
+        },
+      },
     );
   };
 
   const handleFlag = () => {
-    if (!flagNote.trim()) return;
+    if (!flagNoteInput.trim()) return;
+    setLocalState("flagged");
+    setLocalFlagNote(flagNoteInput);
+    setShowFlagInput(false);
     setError(null);
+    const note = flagNoteInput;
+    setFlagNoteInput("");
     flagContent.mutate(
-      { entity_type: entityType, entity_id: entityId, field_name: fieldName, flag_note: flagNote },
+      { entity_type: entityType, entity_id: entityId, field_name: fieldName, flag_note: note },
       {
-        onSuccess: () => {
-          setShowFlagInput(false);
-          setFlagNote("");
+        onError: (e) => {
+          setLocalState(review?.state ?? "unreviewed");
+          setLocalFlagNote(review?.flag_note ?? null);
+          setError(e.message);
         },
-        onError: (e) => setError(e.message),
       },
     );
   };
 
   const handleResolve = () => {
+    const prevState = localState;
+    const prevNote = localFlagNote;
+    setLocalState("unreviewed");
+    setLocalFlagNote(null);
     setError(null);
     resolveFlag.mutate(
       { entity_type: entityType, entity_id: entityId, field_name: fieldName },
-      { onError: (e) => setError(e.message) },
+      {
+        onError: (e) => {
+          setLocalState(prevState);
+          setLocalFlagNote(prevNote);
+          setError(e.message);
+        },
+      },
     );
   };
 
   return (
-    <div className={`content-block state-${state}`}>
+    <div className={`content-block state-${localState}`}>
       <div className="content-block-header">
         <span className="section-label">{label}</span>
-        <span className={`state-chip ${state}`}>{state}</span>
+        <span className={`state-chip ${localState}`}>{localState}</span>
         <div className="state-actions">
-          {state === "unreviewed" && (
+          {localState === "unreviewed" && (
             <>
               <button type="button" className="state-btn confirm" onClick={handleConfirm}>
                 Confirm
@@ -89,12 +133,12 @@ export function ContentBlock({
               </button>
             </>
           )}
-          {state === "confirmed" && (
+          {localState === "confirmed" && (
             <button type="button" className="state-btn" onClick={handleUnmark}>
               Unmark
             </button>
           )}
-          {state === "flagged" && (
+          {localState === "flagged" && (
             <button type="button" className="state-btn confirm" onClick={handleResolve}>
               Resolve
             </button>
@@ -110,9 +154,10 @@ export function ContentBlock({
           <textarea
             className="flag-textarea"
             placeholder="Describe the issue or correction needed..."
-            value={flagNote}
-            onChange={(e) => setFlagNote(e.target.value)}
+            value={flagNoteInput}
+            onChange={(e) => setFlagNoteInput(e.target.value)}
             rows={3}
+            autoFocus
           />
           <div className="flag-input-actions">
             <button type="button" className="state-btn flag" onClick={handleFlag}>
@@ -123,7 +168,7 @@ export function ContentBlock({
               className="state-btn"
               onClick={() => {
                 setShowFlagInput(false);
-                setFlagNote("");
+                setFlagNoteInput("");
               }}
             >
               Cancel
@@ -133,14 +178,14 @@ export function ContentBlock({
       )}
 
       {/* Flag note display */}
-      {state === "flagged" && review?.flag_note && (
+      {localState === "flagged" && localFlagNote && (
         <div className="flag-note">
           <span className="flag-note-icon">&#x2691;</span>
           <div className="flag-note-content">
             <span className="flag-note-author">
               {user?.display_name ?? "Reviewer"}:
             </span>{" "}
-            &ldquo;{review.flag_note}&rdquo;
+            &ldquo;{localFlagNote}&rdquo;
           </div>
         </div>
       )}
