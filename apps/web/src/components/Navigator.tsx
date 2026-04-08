@@ -10,18 +10,22 @@ export function Navigator({ activeOcId }: { activeOcId: string | null }) {
 
   return (
     <aside className="navigator">
-      <div className="nav-modes">
+      <div className="nav-modes" role="tablist" aria-label="Navigator mode">
         <button
           type="button"
+          role="tab"
           className={`nav-mode ${mode === "queue" ? "active" : ""}`}
           onClick={() => setMode("queue")}
+          aria-selected={mode === "queue"}
         >
           My Queue
         </button>
         <button
           type="button"
+          role="tab"
           className={`nav-mode ${mode === "hierarchy" ? "active" : ""}`}
           onClick={() => setMode("hierarchy")}
+          aria-selected={mode === "hierarchy"}
         >
           Hierarchy
         </button>
@@ -29,7 +33,8 @@ export function Navigator({ activeOcId }: { activeOcId: string | null }) {
       <div className="nav-header">
         <input
           className="nav-search"
-          type="text"
+          type="search"
+          aria-label={mode === "queue" ? "Filter assignments" : "Search hierarchy"}
           placeholder={mode === "queue" ? "Filter assignments..." : "Search hierarchy..."}
           value={filter}
           onChange={(e) => setFilter(e.target.value)}

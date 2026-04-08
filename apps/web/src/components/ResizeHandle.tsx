@@ -8,6 +8,7 @@ interface Props {
 
 export function ResizeHandle({ onResize, minWidth = 220, maxWidth = 600 }: Props) {
   const dragging = useRef(false);
+  const currentWidth = useRef(300);
 
   const handleMouseDown = useCallback((e: React.MouseEvent) => {
     e.preventDefault();
@@ -16,10 +17,26 @@ export function ResizeHandle({ onResize, minWidth = 220, maxWidth = 600 }: Props
     document.body.style.userSelect = "none";
   }, []);
 
+  const handleKeyDown = useCallback((e: React.KeyboardEvent) => {
+    const step = e.shiftKey ? 50 : 10;
+    let newWidth = currentWidth.current;
+    if (e.key === "ArrowLeft") {
+      newWidth = Math.max(minWidth, currentWidth.current - step);
+    } else if (e.key === "ArrowRight") {
+      newWidth = Math.min(maxWidth, currentWidth.current + step);
+    } else {
+      return;
+    }
+    e.preventDefault();
+    currentWidth.current = newWidth;
+    onResize(newWidth);
+  }, [onResize, minWidth, maxWidth]);
+
   useEffect(() => {
     const handleMouseMove = (e: MouseEvent) => {
       if (!dragging.current) return;
       const clamped = Math.min(maxWidth, Math.max(minWidth, e.clientX));
+      currentWidth.current = clamped;
       onResize(clamped);
     };
 
@@ -42,8 +59,14 @@ export function ResizeHandle({ onResize, minWidth = 220, maxWidth = 600 }: Props
     <div
       className="resize-handle"
       onMouseDown={handleMouseDown}
+      onKeyDown={handleKeyDown}
       role="separator"
       aria-orientation="vertical"
+      aria-label="Resize navigator panel"
+      aria-valuenow={currentWidth.current}
+      aria-valuemin={minWidth}
+      aria-valuemax={maxWidth}
+      tabIndex={0}
     />
   );
 }

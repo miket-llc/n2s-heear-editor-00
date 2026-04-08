@@ -58,14 +58,15 @@ export function QueueNavigator({ filter, activeOcId }: Props) {
           type="button"
           className="queue-resume"
           onClick={() => { setSelectedNode({ type: "operational_capability", id: continueOc.id }); navigate(`/oc/${continueOc.id}`); }}
+          aria-label={`Continue reviewing: ${continueOc.title}`}
         >
           Continue: {continueOc.title}
         </button>
       )}
 
       {sections.map((section) => (
-        <div key={section.key}>
-          <div className="queue-section-label">
+        <div key={section.key} role="region" aria-label={`${section.label} queue`}>
+          <div className="queue-section-label" id={`queue-section-${section.key}`}>
             {section.label}{" "}
             <span className={`queue-section-count count-${section.colorClass}`}>
               {section.items.length}
@@ -76,34 +77,39 @@ export function QueueNavigator({ filter, activeOcId }: Props) {
             <div className="queue-empty">No OCs in this category</div>
           )}
 
-          {section.items.map((item) => (
-            <button
-              type="button"
-              key={item.id}
-              className={`queue-item${item.flag_count > 0 ? " has-flags" : ""}${item.id === activeOcId ? " active" : ""}${section.key === "complete" ? " completed" : ""}`}
-              onClick={() => { setSelectedNode({ type: "operational_capability", id: item.id }); navigate(`/oc/${item.id}`); }}
-            >
-              <div className="queue-item-title">{item.title}</div>
-              <div className="queue-item-context">
-                {item.breadcrumb.vs} &rsaquo; {item.breadcrumb.bc}
-              </div>
-              <div className="queue-item-meta">
-                <div className="queue-progress">
-                  <div
-                    className={`queue-progress-fill ${progressClass(item.progress_pct)}`}
-                    style={{ width: `${String(item.progress_pct)}%` }}
-                  />
-                </div>
-                <span className="queue-pct">{item.progress_pct}%</span>
-                {item.flag_count > 0 && (
-                  <span className="queue-flags">
-                    <span className="queue-flag-dot" />
-                    {item.flag_count} {item.flag_count === 1 ? "flag" : "flags"}
-                  </span>
-                )}
-              </div>
-            </button>
-          ))}
+          <ul role="list" aria-labelledby={`queue-section-${section.key}`} style={{ listStyle: "none", padding: 0, margin: 0 }}>
+            {section.items.map((item) => (
+              <li key={item.id}>
+                <button
+                  type="button"
+                  className={`queue-item${item.flag_count > 0 ? " has-flags" : ""}${item.id === activeOcId ? " active" : ""}${section.key === "complete" ? " completed" : ""}`}
+                  onClick={() => { setSelectedNode({ type: "operational_capability", id: item.id }); navigate(`/oc/${item.id}`); }}
+                  aria-current={item.id === activeOcId ? "true" : undefined}
+                  aria-label={`${item.title}, ${String(item.progress_pct)}% complete${item.flag_count > 0 ? `, ${String(item.flag_count)} flags` : ""}`}
+                >
+                  <div className="queue-item-title">{item.title}</div>
+                  <div className="queue-item-context">
+                    {item.breadcrumb.vs} &rsaquo; {item.breadcrumb.bc}
+                  </div>
+                  <div className="queue-item-meta">
+                    <div className="queue-progress" role="progressbar" aria-valuenow={item.progress_pct} aria-valuemin={0} aria-valuemax={100} aria-label={`${String(item.progress_pct)}% reviewed`}>
+                      <div
+                        className={`queue-progress-fill ${progressClass(item.progress_pct)}`}
+                        style={{ width: `${String(item.progress_pct)}%` }}
+                      />
+                    </div>
+                    <span className="queue-pct" aria-hidden="true">{item.progress_pct}%</span>
+                    {item.flag_count > 0 && (
+                      <span className="queue-flags">
+                        <span className="queue-flag-dot" aria-hidden="true" />
+                        {item.flag_count} {item.flag_count === 1 ? "flag" : "flags"}
+                      </span>
+                    )}
+                  </div>
+                </button>
+              </li>
+            ))}
+          </ul>
         </div>
       ))}
     </>

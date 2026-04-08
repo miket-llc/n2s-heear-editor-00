@@ -154,7 +154,8 @@ export function OcDoc({ detail }: { detail: OcDetail }) {
           onClick={() => setEditingTitle(true)}
           role="button"
           tabIndex={0}
-          onKeyDown={(e) => { if (e.key === "Enter") setEditingTitle(true); }}
+          aria-label={`Edit title: ${localTitle}`}
+          onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setEditingTitle(true); } }}
         >
           {localTitle}
         </h1>
@@ -239,8 +240,8 @@ export function OcDoc({ detail }: { detail: OcDetail }) {
         </div>
       </div>
 
-      <div className="oc-review-summary">
-        <div className="review-bar">
+      <div className="oc-review-summary" role="region" aria-label="Review progress">
+        <div className="review-bar" role="img" aria-label={`${String(rs.confirmed)} confirmed, ${String(rs.flagged)} flagged, ${String(rs.unreviewed)} unreviewed out of ${String(rs.total)} total`}>
           {rs.total > 0 && (
             <>
               <div className="review-bar-seg seg-confirmed" style={{ width: `${String(Math.round((rs.confirmed / rs.total) * 100))}%` }} />
@@ -250,9 +251,9 @@ export function OcDoc({ detail }: { detail: OcDetail }) {
           )}
         </div>
         <div className="review-legend">
-          <span className="legend-item"><span className="legend-dot confirmed" /> {rs.confirmed} confirmed</span>
-          <span className="legend-item"><span className="legend-dot flagged" /> {rs.flagged} flagged</span>
-          <span className="legend-item"><span className="legend-dot unreviewed" /> {rs.unreviewed} unreviewed</span>
+          <span className="legend-item"><span className="legend-dot confirmed" aria-hidden="true" /> {rs.confirmed} confirmed</span>
+          <span className="legend-item"><span className="legend-dot flagged" aria-hidden="true" /> {rs.flagged} flagged</span>
+          <span className="legend-item"><span className="legend-dot unreviewed" aria-hidden="true" /> {rs.unreviewed} unreviewed</span>
         </div>
       </div>
 
@@ -297,11 +298,12 @@ export function OcDoc({ detail }: { detail: OcDetail }) {
                     type="button"
                     className="bp-expand-toggle"
                     onClick={() => toggleBp(bp.id)}
-                    title={isExpanded ? "Collapse" : "Expand"}
+                    aria-expanded={isExpanded}
+                    aria-label={isExpanded ? `Collapse ${bp.title}` : `Expand ${bp.title}`}
                   >
-                    <span className={`tree-chevron${isExpanded ? " open" : ""}`}>&#x25B8;</span>
+                    <span className={`tree-chevron${isExpanded ? " open" : ""}`} aria-hidden="true">&#x25B8;</span>
                   </button>
-                  <span className={`child-state-dot ${state}`} />
+                  <span className={`child-state-dot ${state}`} aria-label={`Review state: ${state}`} />
                   <span className="bp-list-id">{bp.external_id ?? ""}</span>
                   <button
                     type="button"

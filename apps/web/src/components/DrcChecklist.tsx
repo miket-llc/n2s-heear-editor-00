@@ -39,7 +39,13 @@ export function DrcChecklist({ drcs }: Props) {
           return (
             <div key={drc.id} className={`drc-item state-border-${state}`}>
               <div className="drc-item-header">
-                <span className="drc-checkbox">&#x25A1;</span>
+                <input
+                  type="checkbox"
+                  className="drc-checkbox-input"
+                  checked={state === "confirmed"}
+                  readOnly
+                  aria-label={`${drc.title} — ${state}`}
+                />
                 {drc.external_id && (
                   <span className="drc-item-id">{drc.external_id}</span>
                 )}
