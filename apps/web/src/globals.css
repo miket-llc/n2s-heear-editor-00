@@ -119,13 +119,14 @@
     background: var(--bg-panel);
     border-right: none;
   }
-  .theme-light .resize-handle:hover {
-    background: var(--accent);
-    box-shadow: 2px 0 12px rgba(124, 58, 237, 0.25), -2px 0 12px rgba(124, 58, 237, 0.25);
+  .theme-light .resize-handle:hover::before {
+    opacity: 1;
+    box-shadow: 2px 0 8px rgba(124, 58, 237, 0.2), -2px 0 8px rgba(124, 58, 237, 0.2);
   }
-  .theme-light .resize-handle:active {
+  .theme-light .resize-handle:active::before {
+    opacity: 1;
     background: var(--accent-bright);
-    box-shadow: 2px 0 16px rgba(124, 58, 237, 0.3), -2px 0 16px rgba(124, 58, 237, 0.3);
+    box-shadow: 2px 0 10px rgba(124, 58, 237, 0.25), -2px 0 10px rgba(124, 58, 237, 0.25);
   }
   .theme-light .topbar {
     background: linear-gradient(135deg, #6d28d9 0%, #7c3aed 40%, #9333ea 100%);
@@ -401,37 +402,44 @@
   flex-shrink: 0;
 }
 
-/* Resize handle — invisible until hovered */
+/* Resize handle — seamless at rest, accent line on hover */
 .resize-handle {
-  width: 4px;
+  width: 8px;
+  margin-left: -4px;
+  margin-right: -4px;
   cursor: col-resize;
   background: transparent;
   flex-shrink: 0;
   position: relative;
   z-index: 10;
-  transition: all 0.25s;
 }
-.resize-handle::after {
+.resize-handle::before {
   content: '';
   position: absolute;
   top: 0;
-  left: -1px;
-  right: -1px;
   bottom: 0;
-  border-radius: 2px;
-  transition: all 0.25s;
-}
-.resize-handle:hover {
+  left: 50%;
+  width: 2px;
+  transform: translateX(-50%);
+  border-radius: 1px;
   background: var(--accent);
-  box-shadow: 0 0 12px rgba(147, 51, 234, 0.4), 0 0 4px rgba(147, 51, 234, 0.6);
+  opacity: 0;
+  transition: opacity 0.3s ease, box-shadow 0.3s ease;
 }
-.resize-handle:active {
+.resize-handle:hover::before {
+  opacity: 1;
+  box-shadow: 0 0 10px rgba(147, 51, 234, 0.5), 0 0 4px rgba(147, 51, 234, 0.6);
+}
+.resize-handle:active::before {
+  opacity: 1;
   background: var(--accent-bright);
-  box-shadow: 0 0 16px rgba(147, 51, 234, 0.5), 0 0 6px rgba(147, 51, 234, 0.7);
+  box-shadow: 0 0 14px rgba(147, 51, 234, 0.6), 0 0 6px rgba(147, 51, 234, 0.7);
+}
+.resize-handle:focus-visible::before {
+  opacity: 1;
+  box-shadow: 0 0 10px rgba(147, 51, 234, 0.5);
 }
 .resize-handle:focus-visible {
-  background: var(--accent);
-  box-shadow: 0 0 12px rgba(147, 51, 234, 0.4);
   outline: none;
 }
 
