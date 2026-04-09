@@ -1,6 +1,9 @@
+import { useState } from "react";
 import { useVsDocument } from "../lib/hooks";
 import { ChildrenList } from "./ChildrenList";
 import { ReferencesSection } from "./ReferencesSection";
+import { DocumentationTab } from "./DocumentationTab";
+import { DiagramsTab } from "./DiagramsTab";
 
 interface Props {
   id: string;
@@ -8,6 +11,7 @@ interface Props {
 
 export function ValueStreamDoc({ id }: Props) {
   const { data: doc, isLoading, error } = useVsDocument(id);
+  const [bottomTab, setBottomTab] = useState<"docs" | "diagrams" | null>(null);
 
   if (isLoading) {
     return <div className="editor-empty"><div className="editor-empty-hint">Loading...</div></div>;
@@ -46,6 +50,27 @@ export function ValueStreamDoc({ id }: Props) {
       />
 
       <ReferencesSection entityType="value_stream" entityId={doc.id} />
+
+      <div className="doc-bottom-tabs">
+        <div className="doc-bottom-tab-bar">
+          {(["docs", "diagrams"] as const).map((tab) => (
+            <button
+              key={tab}
+              type="button"
+              className={`doc-bottom-tab${bottomTab === tab ? " active" : ""}`}
+              onClick={() => setBottomTab(bottomTab === tab ? null : tab)}
+            >
+              {tab === "docs" ? "Documentation" : "Diagrams"}
+            </button>
+          ))}
+        </div>
+        {bottomTab === "docs" && (
+          <DocumentationTab entityType="value_stream" entityId={doc.id} />
+        )}
+        {bottomTab === "diagrams" && (
+          <DiagramsTab entityType="value_stream" entityId={doc.id} />
+        )}
+      </div>
     </div>
   );
 }

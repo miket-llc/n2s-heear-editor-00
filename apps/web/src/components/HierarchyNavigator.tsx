@@ -88,6 +88,7 @@ export function HierarchyNavigator({ filter }: Props) {
     const hasChildren = (node.children && node.children.length > 0) || node.child_count > 0;
     const isExpanded = expanded.has(node.id);
     const isActive = selectedNode?.id === node.id;
+    const isBp = node.type === "business_process";
 
     const lower = filter.toLowerCase();
     const visibleChildren = filter && node.children
@@ -95,12 +96,10 @@ export function HierarchyNavigator({ filter }: Props) {
       : node.children;
 
     const handleClick = () => {
-      // Select this node to open its document
       setSelectedNode({
         type: node.type as SelectedNode["type"],
         id: node.id,
       });
-      // Also toggle expand if it has children
       if (hasChildren) {
         if (!expanded.has(node.id)) {
           setExpanded((prev) => new Set(prev).add(node.id));
@@ -136,7 +135,18 @@ export function HierarchyNavigator({ filter }: Props) {
             {BADGE_LABEL[node.type] ?? ""}
           </span>
           <span className="tree-label">{node.title}</span>
-          {node.child_count > 0 && (
+          {/* Density indicators for BPs */}
+          {isBp && (node.ci_count ?? 0) > 0 && (
+            <span className="tree-density" title={`${String(node.ci_count)} CIs, ${String(node.drc_count ?? 0)} DRCs`}>
+              {node.ci_count}/{node.drc_count ?? 0}
+            </span>
+          )}
+          {isBp && (node.story_count ?? 0) > 0 && (
+            <span className="tree-story-count" title={`${String(node.story_count)} stories`}>
+              {node.story_count}
+            </span>
+          )}
+          {!isBp && node.child_count > 0 && (
             <span className="tree-count" aria-label={`${String(node.child_count)} children`}>{node.child_count}</span>
           )}
         </button>

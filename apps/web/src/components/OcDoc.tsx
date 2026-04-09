@@ -10,6 +10,9 @@ import { ConfigItemsTable } from "./ConfigItemsTable";
 import { DrcChecklist } from "./DrcChecklist";
 import { ReferencesSection } from "./ReferencesSection";
 import { AiGenerateButton } from "./AiGenerateButton";
+import { DocumentationTab } from "./DocumentationTab";
+import { UserStoriesTab } from "./UserStoriesTab";
+import { DiagramsTab } from "./DiagramsTab";
 
 function getOcStatus(summary: OcDetail["review_summary"]): {
   label: string;
@@ -36,7 +39,7 @@ export function OcDoc({ detail }: { detail: OcDetail }) {
   const [titleValue, setTitleValue] = useState(detail.title);
   const [localTitle, setLocalTitle] = useState(detail.title);
   const [expandedBps, setExpandedBps] = useState<Set<string>>(new Set());
-  const [bottomTab, setBottomTab] = useState<"region" | null>(null);
+  const [bottomTab, setBottomTab] = useState<"region" | "docs" | "stories" | "diagrams" | null>(null);
   const titleInputRef = useRef<HTMLInputElement>(null);
   const updateContent = useUpdateContent();
   const setSelectedNode = useAppStore((s) => s.setSelectedNode);
@@ -384,16 +387,19 @@ export function OcDoc({ detail }: { detail: OcDetail }) {
       {/* References */}
       <ReferencesSection entityType="operational_capability" entityId={detail.id} />
 
-      {/* Bottom tabs: Region */}
+      {/* Bottom tabs: Region, Documentation, Stories, Diagrams */}
       <div className="doc-bottom-tabs">
         <div className="doc-bottom-tab-bar">
-          <button
-            type="button"
-            className={`doc-bottom-tab${bottomTab === "region" ? " active" : ""}`}
-            onClick={() => setBottomTab(bottomTab === "region" ? null : "region")}
-          >
-            Region
-          </button>
+          {(["region", "docs", "stories", "diagrams"] as const).map((tab) => (
+            <button
+              key={tab}
+              type="button"
+              className={`doc-bottom-tab${bottomTab === tab ? " active" : ""}`}
+              onClick={() => setBottomTab(bottomTab === tab ? null : tab)}
+            >
+              {tab === "region" ? "Region" : tab === "docs" ? "Documentation" : tab === "stories" ? "Stories" : "Diagrams"}
+            </button>
+          ))}
         </div>
         {bottomTab === "region" && (
           <RegionTab
@@ -402,6 +408,15 @@ export function OcDoc({ detail }: { detail: OcDetail }) {
             canonicalTitle={localTitle}
             canonicalDescription={detail.description}
           />
+        )}
+        {bottomTab === "docs" && (
+          <DocumentationTab entityType="operational_capability" entityId={detail.id} />
+        )}
+        {bottomTab === "stories" && (
+          <UserStoriesTab entityType="operational_capability" entityId={detail.id} />
+        )}
+        {bottomTab === "diagrams" && (
+          <DiagramsTab entityType="operational_capability" entityId={detail.id} />
         )}
       </div>
     </div>

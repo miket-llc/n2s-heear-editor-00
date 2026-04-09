@@ -9,6 +9,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 dotenv.config({ path: path.resolve(__dirname, "../../../../.env") });
 import { parseHeearModel } from "./parsers/heear-model.js";
 import { parseSmeKit } from "./parsers/sme-kit.js";
+import { parseUserStories } from "./parsers/user-stories.js";
 
 const databaseUrl = process.env["DATABASE_URL"];
 if (!databaseUrl) {
@@ -151,6 +152,7 @@ async function seed(): Promise<void> {
     "sme_migration_steps",
     "sme_gotchas",
     "sme_notes",
+    "user_stories",
   ];
 
   // Get before counts
@@ -193,7 +195,11 @@ async function seed(): Promise<void> {
     console.log(`\nSME kit file not found: ${SME_KIT_FILE} — skipping.`);
   }
 
-  // 3. Validate OC slugs against reconciliation map
+  // 3. Parse user stories from the same HEEAR model workbook
+  let storyStats: { table: string; inserted: number; skipped: number; skipReasons: string[] }[] = [];
+  storyStats = await parseUserStories(sql, HEEAR_MODEL_FILE);
+
+  // 4. Validate OC slugs against reconciliation map
   await validateReconciliationMap();
 
   // Get after counts
@@ -217,7 +223,7 @@ async function seed(): Promise<void> {
     );
   }
 
-  const allStats = [...modelResult.stats, ...smeStats];
+  const allStats = [...modelResult.stats, ...smeStats, ...storyStats];
   const totalSkipped = allStats.reduce((sum, s) => sum + s.skipped, 0);
   if (totalSkipped > 0) {
     console.log(`\nSkipped Rows (${String(totalSkipped)} total):`);

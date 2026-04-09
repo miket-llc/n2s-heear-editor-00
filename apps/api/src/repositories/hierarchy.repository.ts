@@ -11,6 +11,9 @@ export interface TreeNode {
   child_count: number;
   group_label?: string | null;
   children?: TreeNode[];
+  ci_count?: number;
+  drc_count?: number;
+  story_count?: number;
 }
 
 export async function getHierarchyTree(opts: {
@@ -158,8 +161,8 @@ async function searchTree(search: string): Promise<TreeNode[]> {
 }
 
 export async function getFullTree(): Promise<TreeNode[]> {
-  // Load all levels in parallel for the hierarchy navigator
-  const [vsRows, bcRows, ocRows] = await Promise.all([
+  // Load all levels in parallel for the hierarchy navigator (including BPs)
+  const [vsRows, bcRows, ocRows, bpRows] = await Promise.all([
     db.execute(sql`
       SELECT id, external_id, title, display_order
       FROM value_streams WHERE deleted_at IS NULL
@@ -179,20 +182,55 @@ export async function getFullTree(): Promise<TreeNode[]> {
       WHERE oc.deleted_at IS NULL
       ORDER BY oc.display_order, oc.title
     `),
+    db.execute(sql`
+      SELECT bp.id, bp.external_id, bp.title, bp.display_order,
+             bp.operational_capability_id, bp.group_label,
+             (SELECT COUNT(*)::int FROM configuration_items ci WHERE ci.business_process_id = bp.id AND ci.deleted_at IS NULL) AS ci_count,
+             (SELECT COUNT(*)::int FROM delivery_readiness_checkpoints drc WHERE drc.business_process_id = bp.id AND drc.deleted_at IS NULL) AS drc_count,
+             (SELECT COUNT(*)::int FROM user_stories us WHERE us.bp_id = bp.id) AS story_count
+      FROM business_processes bp
+      WHERE bp.deleted_at IS NULL
+      ORDER BY bp.display_order, bp.title
+    `),
   ]);
 
-  // Build tree in memory
+  // Build BP → OC map
+  const bpByOc = new Map<string, TreeNode[]>();
+  for (const r of bpRows) {
+    const ocId = r.operational_capability_id as string;
+    const node: TreeNode = {
+      id: r.id as string,
+      external_id: r.external_id as string | null,
+      type: "business_process",
+      title: r.title as string,
+      display_order: r.display_order as number,
+      parent_id: ocId,
+      child_count: 0,
+      group_label: r.group_label as string | null,
+      ci_count: r.ci_count as number,
+      drc_count: r.drc_count as number,
+      story_count: r.story_count as number,
+    };
+    const arr = bpByOc.get(ocId);
+    if (arr) arr.push(node);
+    else bpByOc.set(ocId, [node]);
+  }
+
+  // Build OC → BC map (with BP children)
   const ocByBc = new Map<string, TreeNode[]>();
   for (const r of ocRows) {
     const bcId = r.business_capability_id as string;
+    const ocId = r.id as string;
+    const bpChildren = bpByOc.get(ocId) ?? [];
     const node: TreeNode = {
-      id: r.id as string,
+      id: ocId,
       external_id: r.external_id as string | null,
       type: "operational_capability",
       title: r.title as string,
       display_order: r.display_order as number,
       parent_id: bcId,
-      child_count: r.child_count as number,
+      child_count: bpChildren.length,
+      children: bpChildren,
     };
     const arr = ocByBc.get(bcId);
     if (arr) arr.push(node);

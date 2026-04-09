@@ -99,7 +99,7 @@ Route handler (thin) → Service (business logic) → Repository (DB queries)
 ### Database
 
 - Custom migration runner (`apps/api/src/migrate.ts`) — forward-only, transactional, tracks applied migrations in `_migrations` table.
-- Migration SQL files in `apps/api/migrations/` (7 files, numbered sequentially).
+- Migration SQL files in `apps/api/migrations/` (9 files, numbered sequentially 001–009).
 - No Drizzle schema files — raw SQL migrations are source of truth.
 
 ### Shared Package (`@heear/shared`)
@@ -122,6 +122,10 @@ Routes registered in `apps/api/src/routes/index.ts`, all under `/api` prefix. Sw
 | `references.ts` | External source references CRUD |
 | `variants.ts` | Region-specific content variants, region endpoints |
 | `ai-generate.ts` | AI content generation status + per-BP generation |
+| `documents.ts` | Node documents CRUD (rich content at every tier) |
+| `diagrams.ts` | Node diagrams CRUD (SVG/BPMN per ArchiMate mapping) |
+| `stories.ts` | User stories by OC and BP (paginated) |
+| `test-cases.ts` | BP test cases CRUD + AI generation |
 
 ### Web App (`apps/web`)
 
@@ -171,9 +175,11 @@ The approved UI mockup is at `docs/mockups/oc-editor-v2.html` (open in browser).
 - **Navigator**: Queue mode (default, grouped by status) and Hierarchy mode toggle
 - Color-coded badges: VS=cyan, BC=violet, OC=emerald, BP=amber
 
-## Current State (as of 2025-04-08)
+## Current State (as of 2026-04-09)
 
 **What works:** Content review 3-state machine, inline editing (BP/CI/DRC/OC), import/export pipeline, quality dashboard (real queries, not stubs), markdown rendering, references system (7 source types), screens & objects in BP docs, AI authoring panel (per-BP generation of CIs/DRCs via Anthropic API), product badges on CIs (2,317 CIs tagged with Banner/Colleague modules), 80 tests passing, lint clean, zero TS errors.
+
+**Phase 2B (2026-04-09):** Four-tier navigator tree (VS → BC → OC → BP with group labels, density indicators), rich documentation at every tier (`node_documents` table + Documentation tab), diagram storage per ArchiMate mapping (`node_diagrams` table + SVG viewer/upload), user stories endpoint infrastructure (`user_stories` table + paginated API), AI test case generation for BPs (`bp_test_cases` table + Anthropic API integration + Test Cases tab with review controls).
 
 **Known issues:**
 - `OcEditor.tsx` is dead code — `OcDoc.tsx` is the active editor
@@ -182,34 +188,64 @@ The approved UI mockup is at `docs/mockups/oc-editor-v2.html` (open in browser).
 - Flag notes are write-once (must resolve and re-flag to change)
 - No visible audit trail in UI (audit_log table exists but no query endpoint or UI)
 - SQL injection risk in `export.service.ts` (region string interpolation) and `hierarchy.repository.ts` (`sql.raw()` with interpolated id in `getNodeById`)
-- **Product data model is wrong:** flat `products` table conflates ERPs (Banner, Colleague), modules (Student, Finance, HR), and platform products (CRM Advise, DegreeWorks). Needs restructuring into `platforms` + `platform_modules` + `offering_tiers` — see plan below.
+- **User stories table exists but is empty** — needs seed data from Excel import or external source
 - **Seed parser behind:** only reads v25 BP workbook. SME Review Kit v16 (per-OC sheets with SME corrections, Banner/Colleague notes) is not ingested yet. Latest is `seed-data/heear_sme_review_kit_v16_5.xlsx`.
 
-**API gaps vs Phase 1 spec:** ~50% built. Missing: hierarchy CRUD (POST/PUT/DELETE), leaf entity create/delete, assignment management endpoints, audit log query, vocabulary/role lookups, integration points in BP document response.
+**API gaps vs Phase 1 spec:** ~65% built. Missing: hierarchy CRUD (POST/PUT/DELETE), leaf entity create/delete, assignment management endpoints, audit log query, vocabulary/role lookups, integration points in BP document response.
 
-## Next: Product Taxonomy + SME Kit Ingestion
+## Phase 2B Architecture (2026-04-09)
 
-The `products` table must be restructured to support Ellucian's real product model:
+### New Tables (migration 009)
+- **`node_documents`** — Rich content at every hierarchy tier. Polymorphic (entity_type + entity_id). Typed doc slots (description, notes, pro_tips, gotchas, risks, migration_notes, implementation_guidance, testing_guidance, archimate_context). Unique constraint on (entity_type, entity_id, doc_type).
+- **`node_diagrams`** — SVG/BPMN storage per ArchiMate mapping. `diagram_type` constrained per tier (VS=capability_map, BC=function_cooperation, OC=process_cooperation, BP=bpmn_process, all=custom). Both `svg_content` and `bpmn_xml` fields coexist.
+- **`bp_test_cases`** — AI-generated or SME-authored test cases linked to BPs. Steps as JSONB. Review state follows same 3-state pattern (unreviewed/confirmed/flagged + rejected).
+- **`user_stories`** — Linked to OCs and BPs. Currently empty, needs seeding.
 
-- **ERPs:** Banner, Colleague, Ellucian Student (new, replaces both). Customers always have one.
-- **Modules:** Student, Finance, HR, Advancement, Financial Aid — per ERP.
-- **Platform products:** CRM Advise, DegreeWorks, SmartPlan, etc. — sold separately, shared across Banner/Colleague. Disappear under Ellucian Student.
-- **Offering tiers:** Essentials → Select → Advanced (Ellucian Student only, each superset of prior).
+### ArchiMate-to-BPMN Mapping (Locked)
+| Tier | Diagram Type | Format |
+|------|-------------|--------|
+| Value Stream | Capability Map | SVG |
+| Business Capability | Function Cooperation | SVG |
+| Operational Capability | Process Cooperation | SVG/BPMN |
+| Business Process | BPMN Process | BPMN 2.0 XML + SVG |
 
-A CI can apply to both Banner HR and Colleague HR simultaneously. The entity-product relationship is many-to-many.
+### New API Endpoints
+- `GET/PUT /api/documents/:entityType/:entityId[/:docType]` — Documents CRUD
+- `GET/POST /api/diagrams/:entityType/:entityId`, `PUT/DELETE /api/diagrams/:id` — Diagrams CRUD with tier-based type validation
+- `GET /api/hierarchy/oc/:ocId/stories`, `GET /api/hierarchy/bp/:bpId/stories` — Paginated user stories
+- `GET /api/test-cases/bp/:bpId`, `POST /api/ai/generate-test-cases`, `PUT /api/test-cases/:id/review` — Test cases + AI generation
 
-The SME Review Kit v16 has one sheet per OC with structured sections (BPs, CIs, DRCs, S&Os) including SME review status, corrections, and Banner/Colleague-specific form code references in Notes fields. A new parser must replace or supplement the v25 BP workbook parser.
+### New Frontend Components
+- **`DocumentationTab`** — Per-tier document sections with inline markdown editor, auto-saves
+- **`DiagramsTab`** — SVG viewer with zoom/pan, file upload (SVG/BPMN), multi-diagram tab strip
+- **`UserStoriesTab`** — Paginated table with module/triage filters
+- **`TestCasesTab`** — AI generation with scope selector, expandable test case cards, review controls
+
+### Full Tree Enhancement
+`getFullTree()` now loads all 4 tiers (VS → BC → OC → BP) with BP children nested under OCs. BPs include `ci_count`, `drc_count`, `story_count` for density indicators. Group labels render as non-clickable headers within OC children.
+
+## Next: Remaining Gaps
+
+- **User stories seeding** — The `user_stories` table exists but is empty. Need to import from Excel or external source.
+- **SME Kit ingestion** — SME Review Kit v16 parser to replace/supplement v25 BP workbook parser.
+- **Downstream Read API** — Read-only API with API key auth for Active Playbook.
+- **SME Assignment Workflow** — Assignment manager, deadline tracking, progress dashboard.
+- **Hierarchy CRUD** — POST/PUT/DELETE for all entity types.
+- **Audit log UI** — Query endpoint + viewer for the existing audit_log table.
 
 ## Key Reference Files
 
 | File | Purpose |
 |------|---------|
 | `docs/PHASE-1-HANDOFF.md` | Complete API specification (~30 endpoints) |
+| `docs/PHASE-2B-HANDOFF.md` | Phase 2B gaps, execution plan, locked decisions |
 | `docs/HANDOFF.md` | Full project context and phase plan |
 | `apps/api/migrations/001_schema.sql` | Complete database schema |
+| `apps/api/migrations/009_phase2b_tables.sql` | node_documents, node_diagrams, bp_test_cases, user_stories |
 | `packages/shared/src/schemas/hierarchy.ts` | Entity Zod schemas (API contract) |
 | `apps/api/src/seed/index.ts` | Seed orchestrator (Excel → DB) |
 | `apps/api/src/services/ai-generate.service.ts` | AI generation: prompt, API call, entity insertion |
+| `apps/api/src/services/test-cases.service.ts` | AI test case generation for BPs |
 | `seed-data/heear_sme_review_kit_v16_5.xlsx` | Latest SME Review Kit (not yet ingested) |
 
 ## Testing

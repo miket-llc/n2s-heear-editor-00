@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useBpDocument } from "../lib/hooks";
 import { useAppStore } from "../store/app-store";
 import { ContentBlock } from "./ContentBlock";
@@ -6,15 +7,22 @@ import { ConfigItemsTable } from "./ConfigItemsTable";
 import { DrcChecklist } from "./DrcChecklist";
 import { ScreensObjectsList } from "./ScreensObjectsList";
 import { ReferencesSection } from "./ReferencesSection";
+import { DocumentationTab } from "./DocumentationTab";
+import { UserStoriesTab } from "./UserStoriesTab";
+import { DiagramsTab } from "./DiagramsTab";
+import { TestCasesTab } from "./TestCasesTab";
 
 interface Props {
   id: string;
 }
 
+type BpBottomTab = "docs" | "stories" | "diagrams" | "test-cases" | null;
+
 export function BPDoc({ id }: Props) {
   const { data: doc, isLoading, error } = useBpDocument(id);
   const setSelectedNode = useAppStore((s) => s.setSelectedNode);
   const setNavigatorMode = useAppStore((s) => s.setNavigatorMode);
+  const [bottomTab, setBottomTab] = useState<BpBottomTab>(null);
 
   if (isLoading) {
     return <div className="editor-empty"><div className="editor-empty-hint">Loading...</div></div>;
@@ -126,6 +134,34 @@ export function BPDoc({ id }: Props) {
 
       {/* References */}
       <ReferencesSection entityType="business_process" entityId={doc.id} />
+
+      {/* Bottom tabs: Documentation, Stories, Diagrams, Test Cases */}
+      <div className="doc-bottom-tabs">
+        <div className="doc-bottom-tab-bar">
+          {(["docs", "stories", "diagrams", "test-cases"] as const).map((tab) => (
+            <button
+              key={tab}
+              type="button"
+              className={`doc-bottom-tab${bottomTab === tab ? " active" : ""}`}
+              onClick={() => setBottomTab(bottomTab === tab ? null : tab)}
+            >
+              {tab === "docs" ? "Documentation" : tab === "stories" ? "Stories" : tab === "diagrams" ? "Diagrams" : "Test Cases"}
+            </button>
+          ))}
+        </div>
+        {bottomTab === "docs" && (
+          <DocumentationTab entityType="business_process" entityId={doc.id} />
+        )}
+        {bottomTab === "stories" && (
+          <UserStoriesTab entityType="business_process" entityId={doc.id} />
+        )}
+        {bottomTab === "diagrams" && (
+          <DiagramsTab entityType="business_process" entityId={doc.id} />
+        )}
+        {bottomTab === "test-cases" && (
+          <TestCasesTab bpId={doc.id} />
+        )}
+      </div>
     </div>
   );
 }

@@ -9,6 +9,10 @@ import { qualityRoutes } from "./quality.js";
 import { referencesRoutes } from "./references.js";
 import { variantsRoutes } from "./variants.js";
 import { aiGenerateRoutes } from "./ai-generate.js";
+import { documentsRoutes } from "./documents.js";
+import { diagramsRoutes } from "./diagrams.js";
+import { storiesRoutes } from "./stories.js";
+import { testCasesRoutes } from "./test-cases.js";
 
 export async function registerRoutes(app: FastifyInstance): Promise<void> {
   await app.register(healthRoutes, { prefix: "/api" });
@@ -21,4 +25,8 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
   await app.register(referencesRoutes, { prefix: "/api" });
   await app.register(variantsRoutes, { prefix: "/api" });
   await app.register(aiGenerateRoutes, { prefix: "/api" });
+  await app.register(documentsRoutes, { prefix: "/api" });
+  await app.register(diagramsRoutes, { prefix: "/api" });
+  await app.register(storiesRoutes, { prefix: "/api" });
+  await app.register(testCasesRoutes, { prefix: "/api" });
 }

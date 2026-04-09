@@ -21,6 +21,9 @@ export interface TreeNode {
   child_count: number;
   group_label?: string | null;
   children?: TreeNode[];
+  ci_count?: number;
+  drc_count?: number;
+  story_count?: number;
 }
 
 export function useFullTree() {
@@ -650,5 +653,265 @@ export function useQualityHealth() {
   return useQuery<HealthResponse>({
     queryKey: ["quality", "health"],
     queryFn: () => apiFetch("/quality/health"),
+  });
+}
+
+// --- Node Documents ---
+
+export interface NodeDocument {
+  id: string;
+  entity_type: string;
+  entity_id: string;
+  doc_type: string;
+  content: string;
+  content_format: string;
+  last_edited_by: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export function useDocuments(entityType: string | null, entityId: string | null) {
+  return useQuery<NodeDocument[]>({
+    queryKey: ["documents", entityType, entityId],
+    queryFn: () => apiFetch(`/documents/${entityType}/${entityId}`),
+    enabled: !!entityType && !!entityId,
+  });
+}
+
+export function useSaveDocument() {
+  const queryClient = useQueryClient();
+  return useMutation<NodeDocument, Error, {
+    entityType: string;
+    entityId: string;
+    docType: string;
+    content: string;
+    content_format?: string;
+  }>({
+    mutationFn: (params) =>
+      apiFetch(`/documents/${params.entityType}/${params.entityId}/${params.docType}`, {
+        method: "PUT",
+        body: JSON.stringify({
+          content: params.content,
+          content_format: params.content_format ?? "markdown",
+        }),
+      }),
+    onSuccess: (_d, vars) => {
+      void queryClient.invalidateQueries({ queryKey: ["documents", vars.entityType, vars.entityId] });
+    },
+  });
+}
+
+// --- Node Diagrams ---
+
+export interface NodeDiagram {
+  id: string;
+  entity_type: string;
+  entity_id: string;
+  diagram_type: string;
+  title: string;
+  svg_content: string | null;
+  bpmn_xml: string | null;
+  source_tool: string | null;
+  archimate_viewpoint: string | null;
+  sort_order: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export function useDiagrams(entityType: string | null, entityId: string | null) {
+  return useQuery<NodeDiagram[]>({
+    queryKey: ["diagrams", entityType, entityId],
+    queryFn: () => apiFetch(`/diagrams/${entityType}/${entityId}`),
+    enabled: !!entityType && !!entityId,
+  });
+}
+
+export function useCreateDiagram() {
+  const queryClient = useQueryClient();
+  return useMutation<NodeDiagram, Error, {
+    entityType: string;
+    entityId: string;
+    diagram_type: string;
+    title?: string;
+    svg_content?: string | null;
+    bpmn_xml?: string | null;
+    source_tool?: string | null;
+    archimate_viewpoint?: string | null;
+  }>({
+    mutationFn: (params) =>
+      apiFetch(`/diagrams/${params.entityType}/${params.entityId}`, {
+        method: "POST",
+        body: JSON.stringify({
+          diagram_type: params.diagram_type,
+          title: params.title,
+          svg_content: params.svg_content,
+          bpmn_xml: params.bpmn_xml,
+          source_tool: params.source_tool,
+          archimate_viewpoint: params.archimate_viewpoint,
+        }),
+      }),
+    onSuccess: (_d, vars) => {
+      void queryClient.invalidateQueries({ queryKey: ["diagrams", vars.entityType, vars.entityId] });
+    },
+  });
+}
+
+export function useUpdateDiagram() {
+  const queryClient = useQueryClient();
+  return useMutation<NodeDiagram, Error, {
+    id: string;
+    fields: {
+      title?: string;
+      svg_content?: string | null;
+      bpmn_xml?: string | null;
+      source_tool?: string | null;
+      archimate_viewpoint?: string | null;
+    };
+  }>({
+    mutationFn: (params) =>
+      apiFetch(`/diagrams/${params.id}`, {
+        method: "PUT",
+        body: JSON.stringify(params.fields),
+      }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["diagrams"] });
+    },
+  });
+}
+
+export function useDeleteDiagram() {
+  const queryClient = useQueryClient();
+  return useMutation<{ ok: boolean }, Error, string>({
+    mutationFn: (id) => apiFetch(`/diagrams/${id}`, { method: "DELETE" }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["diagrams"] });
+    },
+  });
+}
+
+// --- User Stories ---
+
+export interface UserStory {
+  id: string;
+  story_id: string;
+  title: string;
+  description: string | null;
+  module: string | null;
+  persona: string | null;
+  application: string | null;
+  tier: string | null;
+  triage_action: string | null;
+  oc_id: string | null;
+  bp_id: string | null;
+  source: string;
+}
+
+export interface StoriesResponse {
+  stories: UserStory[];
+  total: number;
+}
+
+export function useStoriesByOc(
+  ocId: string | null,
+  opts?: { limit?: number; offset?: number; module?: string; triage_action?: string },
+) {
+  const params = new URLSearchParams();
+  if (opts?.limit) params.set("limit", String(opts.limit));
+  if (opts?.offset) params.set("offset", String(opts.offset));
+  if (opts?.module) params.set("module", opts.module);
+  if (opts?.triage_action) params.set("triage_action", opts.triage_action);
+  const qs = params.toString();
+  return useQuery<StoriesResponse>({
+    queryKey: ["stories", "oc", ocId, opts],
+    queryFn: () => apiFetch(`/hierarchy/oc/${ocId}/stories${qs ? `?${qs}` : ""}`),
+    enabled: !!ocId,
+  });
+}
+
+export function useStoriesByBp(
+  bpId: string | null,
+  opts?: { limit?: number; offset?: number },
+) {
+  const params = new URLSearchParams();
+  if (opts?.limit) params.set("limit", String(opts.limit));
+  if (opts?.offset) params.set("offset", String(opts.offset));
+  const qs = params.toString();
+  return useQuery<StoriesResponse>({
+    queryKey: ["stories", "bp", bpId, opts],
+    queryFn: () => apiFetch(`/hierarchy/bp/${bpId}/stories${qs ? `?${qs}` : ""}`),
+    enabled: !!bpId,
+  });
+}
+
+// --- Test Cases ---
+
+export interface TestCaseStep {
+  step: number;
+  action: string;
+  expected: string;
+}
+
+export interface BpTestCase {
+  id: string;
+  bp_id: string;
+  test_case_id: string;
+  title: string;
+  preconditions: string | null;
+  steps: TestCaseStep[];
+  expected_result: string | null;
+  ci_refs: string[];
+  drc_refs: string[];
+  priority: string;
+  test_type: string;
+  source: string;
+  review_state: string;
+  generated_by: string | null;
+  reviewed_by: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export function useTestCases(bpId: string | null) {
+  return useQuery<BpTestCase[]>({
+    queryKey: ["test-cases", bpId],
+    queryFn: () => apiFetch(`/test-cases/bp/${bpId}`),
+    enabled: !!bpId,
+  });
+}
+
+export function useGenerateTestCases() {
+  const queryClient = useQueryClient();
+  return useMutation<
+    { test_cases: BpTestCase[]; token_usage: { input_tokens: number; output_tokens: number } },
+    Error,
+    {
+      bp_id: string;
+      scope?: "full" | "regression" | "smoke";
+      include_ci_validation?: boolean;
+      include_drc_verification?: boolean;
+    }
+  >({
+    mutationFn: (params) =>
+      apiFetch("/ai/generate-test-cases", {
+        method: "POST",
+        body: JSON.stringify(params),
+      }),
+    onSuccess: (_d, vars) => {
+      void queryClient.invalidateQueries({ queryKey: ["test-cases", vars.bp_id] });
+    },
+  });
+}
+
+export function useSetTestCaseReview() {
+  const queryClient = useQueryClient();
+  return useMutation<BpTestCase, Error, { id: string; state: string }>({
+    mutationFn: (params) =>
+      apiFetch(`/test-cases/${params.id}/review`, {
+        method: "PUT",
+        body: JSON.stringify({ state: params.state }),
+      }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["test-cases"] });
+    },
   });
 }
