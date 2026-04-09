@@ -89,9 +89,9 @@ export function AppLayout() {
     // Empty state
     return (
       <div className="editor-empty">
-        <div className="editor-empty-title">HEEAR Editor</div>
+        <div className="editor-empty-title">Ellucian HEEAR</div>
         <div className="editor-empty-hint">
-          Select any node from the navigator to open its document.
+          Select a capability from the navigator to begin reviewing.
         </div>
       </div>
     );

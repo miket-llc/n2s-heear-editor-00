@@ -74,6 +74,115 @@ function skip(s: SeedStats, reason: string): void {
   console.log(`  SKIP [${s.table}]: ${reason}`);
 }
 
+// --- Product Resolution ---
+
+type ProductRef = { type: "module"; id: string } | { type: "product"; id: string };
+
+/** Aliases: workbook label → canonical label used for lookup */
+const PRODUCT_ALIASES: Record<string, string> = {
+  "banner student self-service": "Banner Student",
+  "banner self-service": "Banner Student",
+  "colleague self-service student finance": "Colleague Finance",
+  "colleague self-service": "Colleague Student",
+};
+
+/** Bare ERP name → default module */
+const BARE_PLATFORM_DEFAULTS: Record<string, string> = {
+  banner: "Banner Student",
+  colleague: "Colleague Student",
+};
+
+/**
+ * Split compound product strings from workbook.
+ * Handles delimiters: " / ", ", ", "; "
+ * Strips trailing clauses (" — ...") and parenthetical qualifiers.
+ */
+export function splitProductString(raw: string): string[] {
+  // Handle "or" as a delimiter: "Banner Finance or Colleague Finance"
+  const cleaned = raw.split(/\s*—\s*/)[0] ?? raw;
+  return cleaned
+    .split(/\s*(?:[/,;]|\bor\b)\s*/i)
+    .map((s) => s.replace(/\s*\(.*?\)\s*/g, "").trim())
+    .filter((s) => s.length > 2);
+}
+
+/**
+ * Resolve a single product atom to a ProductRef using the lookup maps.
+ */
+export function resolveProduct(
+  atom: string,
+  productMap: Map<string, ProductRef>,
+): ProductRef | null {
+  const lower = atom.toLowerCase().trim();
+
+  // Check aliases first
+  const aliased = PRODUCT_ALIASES[lower];
+  if (aliased) {
+    return productMap.get(aliased.toLowerCase()) ?? null;
+  }
+
+  // Check bare platform defaults
+  const bareDefault = BARE_PLATFORM_DEFAULTS[lower];
+  if (bareDefault) {
+    return productMap.get(bareDefault.toLowerCase()) ?? null;
+  }
+
+  // Direct lookup
+  return productMap.get(lower) ?? null;
+}
+
+async function buildProductMap(sqlClient: postgres.Sql): Promise<Map<string, ProductRef>> {
+  const map = new Map<string, ProductRef>();
+
+  // Platform modules: "Banner Student", "Colleague Finance", etc.
+  const moduleRows = await sqlClient`
+    SELECT pm.id, CONCAT(p.label, ' ', pm.label) AS full_label
+    FROM platform_modules pm
+    JOIN platforms p ON pm.platform_id = p.id
+  `;
+  for (const r of moduleRows) {
+    map.set((r.full_label as string).toLowerCase(), { type: "module", id: r.id as string });
+  }
+
+  // Platform products (shared across ERPs)
+  const productRows = await sqlClient`
+    SELECT id, label FROM products WHERE shared_across_platforms = true
+  `;
+  for (const r of productRows) {
+    map.set((r.label as string).toLowerCase(), { type: "product", id: r.id as string });
+  }
+
+  return map;
+}
+
+async function writeEntityPlatforms(
+  sqlClient: postgres.Sql,
+  entityType: string,
+  entityId: string,
+  productString: string,
+  productMap: Map<string, ProductRef>,
+  orphanStats: SeedStats,
+  externalId: string,
+): Promise<void> {
+  const atoms = splitProductString(productString);
+  for (const atom of atoms) {
+    const ref = resolveProduct(atom, productMap);
+    if (ref) {
+      await sqlClient`
+        INSERT INTO entity_platforms (entity_type, entity_id, platform_module_id, platform_product_id)
+        VALUES (
+          ${entityType}, ${entityId},
+          ${ref.type === "module" ? ref.id : null},
+          ${ref.type === "product" ? ref.id : null}
+        ) ON CONFLICT DO NOTHING
+      `;
+    } else {
+      console.log(`  PRODUCT: ${entityType} '${externalId}' references unresolved product '${atom}'`);
+      orphanStats.skipReasons.push(`unresolved product '${atom}' on ${externalId}`);
+    }
+  }
+}
+
 const VALID_CONFIG_TYPES = new Set([
   "setting",
   "rule",
@@ -431,12 +540,8 @@ export async function parseHeearModel(
     ctMap.set((r.code as string).toLowerCase(), r.id as string);
   }
 
-  // Look up product UUIDs
-  const prodRows = await sql`SELECT id, code, label FROM products`;
-  const prodByLabel = new Map<string, string>();
-  for (const r of prodRows) {
-    prodByLabel.set((r.label as string).toLowerCase(), r.id as string);
-  }
+  // Build product resolution map (platform modules + platform products)
+  const productMap = await buildProductMap(sql);
 
   if (ciSheet) {
     ciSheet.eachRow((row, rowNumber) => {
@@ -490,15 +595,14 @@ export async function parseHeearModel(
 
   for (const ci of ciQueue) {
     const ctId = ci.configType ? (ctMap.get(ci.configType) ?? null) : null;
-    const prodId = ci.product ? (prodByLabel.get(ci.product.toLowerCase()) ?? null) : null;
 
-    await sql`
+    const ciRows = await sql`
       INSERT INTO configuration_items (
         external_id, business_process_id, title,
-        config_type_id, product_id, configuration_object, notes, display_order
+        config_type_id, configuration_object, notes, display_order
       ) VALUES (
         ${ci.configId}, ${ci.bpUuid}, ${ci.configObject ?? ci.configId},
-        ${ctId}, ${prodId}, ${ci.configObject}, ${ci.notes},
+        ${ctId}, ${ci.configObject}, ${ci.notes},
         ${ci.seq ? parseInt(ci.seq, 10) : ciStats.inserted}
       )
       ON CONFLICT (external_id)
@@ -506,11 +610,17 @@ export async function parseHeearModel(
         business_process_id = EXCLUDED.business_process_id,
         title = EXCLUDED.title,
         config_type_id = EXCLUDED.config_type_id,
-        product_id = EXCLUDED.product_id,
         configuration_object = EXCLUDED.configuration_object,
         notes = EXCLUDED.notes
       RETURNING id
     `;
+    const insertedId = ciRows[0]?.id as string;
+
+    // Write entity_platforms for compound product strings
+    if (ci.product && insertedId) {
+      await writeEntityPlatforms(sql, "configuration_item", insertedId, ci.product, productMap, ciStats, ci.configId);
+    }
+
     ciStats.inserted++;
   }
   console.log(
@@ -660,25 +770,29 @@ export async function parseHeearModel(
       continue;
     }
 
-    const soProdId = so.product ? (prodByLabel.get(so.product.toLowerCase()) ?? null) : null;
-
-    await sql`
+    const soRows = await sql`
       INSERT INTO screens_objects (
-        external_id, business_process_id, screen_name, product_id,
+        external_id, business_process_id, screen_name,
         primary_user_actions, key_objects_displayed, display_order
       ) VALUES (
-        ${so.screenId}, ${primaryBpUuid}, ${so.screenName ?? so.screenId}, ${soProdId},
+        ${so.screenId}, ${primaryBpUuid}, ${so.screenName ?? so.screenId},
         ${sql.array(actionsList)}, ${sql.array(objectsList)}, ${soStats.inserted}
       )
       ON CONFLICT (external_id)
       DO UPDATE SET
         business_process_id = EXCLUDED.business_process_id,
         screen_name = EXCLUDED.screen_name,
-        product_id = EXCLUDED.product_id,
         primary_user_actions = EXCLUDED.primary_user_actions,
         key_objects_displayed = EXCLUDED.key_objects_displayed
       RETURNING id
     `;
+    const soInsertedId = soRows[0]?.id as string;
+
+    // Write entity_platforms for product string
+    if (so.product && soInsertedId) {
+      await writeEntityPlatforms(sql, "screen_object", soInsertedId, so.product, productMap, soStats, so.screenId);
+    }
+
     soStats.inserted++;
   }
   console.log(`  screens_objects: ${String(soStats.inserted)} upserted`);

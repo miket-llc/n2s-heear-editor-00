@@ -24,9 +24,11 @@ export function App() {
   if (error || !user) {
     return (
       <div className="app-login">
-        <div className="app-login-logo">HEEAR Editor</div>
+        <div className="app-login-logo">Ellucian</div>
+        <div className="app-login-subtitle">HEEAR Editor</div>
+        <div className="app-login-tagline">Unified Capability Model</div>
         <button type="button" className="app-login-btn">
-          Sign in with your Ellucian account
+          Sign In
         </button>
       </div>
     );

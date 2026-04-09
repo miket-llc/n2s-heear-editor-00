@@ -40,9 +40,9 @@ export function ConfigItemsTable({ cis }: Props) {
             <div key={ci.id} className={`ci-row state-border-${state}`}>
               <div className="ci-row-header">
                 <span className="ci-row-title">{ci.title}</span>
-                {ci.product_label && (
-                  <span className="ci-product-badge">{ci.product_label}</span>
-                )}
+                {ci.product_labels?.map((label) => (
+                  <span key={label} className="ci-product-badge">{label}</span>
+                ))}
                 {ci.external_id && (
                   <span className="ci-row-id">{ci.external_id}</span>
                 )}

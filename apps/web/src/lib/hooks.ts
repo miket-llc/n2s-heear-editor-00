@@ -228,9 +228,7 @@ export interface CiWithReviews {
   display_order: number;
   business_process_id: string;
   bp_title: string;
-  product_id: string | null;
-  product_label: string | null;
-  product_code: string | null;
+  product_labels: string[] | null;
   reviews: ContentReview[];
 }
 
@@ -298,7 +296,6 @@ export interface BcDocData {
 export interface ScreenObject {
   id: string;
   screen_name: string;
-  product_id: string | null;
   primary_user_actions: string[];
   key_objects_displayed: string[];
   display_order: number;

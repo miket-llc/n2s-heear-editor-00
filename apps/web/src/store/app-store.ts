@@ -23,6 +23,23 @@ interface AppState {
 
   navigatorWidth: number;
   setNavigatorWidth: (width: number) => void;
+
+  theme: "dark" | "light";
+  toggleTheme: () => void;
+}
+
+// Initialize theme from localStorage
+function getInitialTheme(): "dark" | "light" {
+  try {
+    const stored = localStorage.getItem("heear-theme");
+    if (stored === "light") {
+      document.documentElement.classList.add("theme-light");
+      return "light";
+    }
+  } catch {
+    // localStorage may be unavailable (SSR, private browsing, etc.)
+  }
+  return "dark";
 }
 
 export const useAppStore = create<AppState>((set) => ({
@@ -44,4 +61,21 @@ export const useAppStore = create<AppState>((set) => ({
 
   navigatorWidth: 300,
   setNavigatorWidth: (width) => set({ navigatorWidth: width }),
+
+  theme: getInitialTheme(),
+  toggleTheme: () =>
+    set((state) => {
+      const next = state.theme === "dark" ? "light" : "dark";
+      if (next === "light") {
+        document.documentElement.classList.add("theme-light");
+      } else {
+        document.documentElement.classList.remove("theme-light");
+      }
+      try {
+        localStorage.setItem("heear-theme", next);
+      } catch {
+        // localStorage may be unavailable
+      }
+      return { theme: next };
+    }),
 }));

@@ -94,7 +94,7 @@ export async function generateExport(
         external_id: ci.external_id,
         bp_external_id: ci.bp_external_id,
         col3: null, col4: null, col5: null,
-        product: ci.product_label,
+        product: (ci.product_labels as string[] | null)?.join(" / ") ?? null,
         configuration_object: ci.configuration_object,
         config_type: ci.config_type_code,
         col9: null,
@@ -194,27 +194,29 @@ export async function generateExport(
   return Buffer.from(arrayBuffer);
 }
 
-// --- Query helpers ---
+// --- Query helpers (all parameterized — no string interpolation) ---
 
 async function getBpsInScope(scope: ExportScope, region: string) {
-  let whereClause = "bp.deleted_at IS NULL";
-
+  // Build scope filter
   if (scope.type === "operational_capability" && scope.id) {
-    whereClause += ` AND bp.operational_capability_id = '${scope.id}'`;
+    return getBpsFiltered(sql`bp.operational_capability_id = ${scope.id}`, region);
   } else if (scope.type === "business_capability" && scope.id) {
-    whereClause += ` AND oc.business_capability_id = '${scope.id}'`;
+    return getBpsFiltered(sql`oc.business_capability_id = ${scope.id}`, region);
   } else if (scope.type === "value_stream" && scope.id) {
-    whereClause += ` AND bc.value_stream_id = '${scope.id}'`;
+    return getBpsFiltered(sql`bc.value_stream_id = ${scope.id}`, region);
   }
+  return getBpsFiltered(sql`TRUE`, region);
+}
 
-  if (region !== "all") {
-    whereClause += ` AND EXISTS (
-      SELECT 1 FROM node_regions nr
-      WHERE nr.entity_type = 'business_process' AND nr.entity_id = bp.id AND nr.region_code = '${region}'
-    )`;
-  }
+async function getBpsFiltered(scopeFilter: ReturnType<typeof sql>, region: string) {
+  const regionFilter = region !== "all"
+    ? sql`AND EXISTS (
+        SELECT 1 FROM node_regions nr
+        WHERE nr.entity_type = 'business_process' AND nr.entity_id = bp.id AND nr.region_code = ${region}
+      )`
+    : sql``;
 
-  const rows = await db.execute(sql.raw(`
+  return db.execute(sql`
     SELECT bp.*, oc.external_id AS oc_external_id, oc.title AS oc_title,
            bc.external_id AS bc_external_id, bc.title AS bc_title,
            vs.external_id AS vs_external_id, vs.title AS vs_title,
@@ -227,60 +229,64 @@ async function getBpsInScope(scope: ExportScope, region: string) {
     JOIN business_capabilities bc ON bc.id = oc.business_capability_id
     JOIN value_streams vs ON vs.id = bc.value_stream_id
     LEFT JOIN bpmn_statuses bs ON bs.id = bp.bpmn_status_id
-    WHERE ${whereClause}
+    WHERE bp.deleted_at IS NULL AND ${scopeFilter} ${regionFilter}
     ORDER BY vs.display_order, bc.display_order, oc.display_order, bp.display_order
-  `));
-
-  return rows;
+  `);
 }
 
 async function getCisForBps(bpIds: string[]) {
   if (bpIds.length === 0) return [];
-  const placeholders = bpIds.map((id) => `'${id}'`).join(",");
-  return db.execute(sql.raw(`
+  return db.execute(sql`
     SELECT ci.*, bp.external_id AS bp_external_id,
-           ct.code AS config_type_code, p.label AS product_label
+           ct.code AS config_type_code,
+           ARRAY_AGG(DISTINCT
+             CASE
+               WHEN pm.id IS NOT NULL THEN CONCAT(pl.label, ' ', pm.label)
+               WHEN pp.id IS NOT NULL THEN pp.label
+             END
+           ) FILTER (WHERE pm.id IS NOT NULL OR pp.id IS NOT NULL) AS product_labels
     FROM configuration_items ci
     JOIN business_processes bp ON bp.id = ci.business_process_id
     LEFT JOIN config_types ct ON ct.id = ci.config_type_id
-    LEFT JOIN products p ON p.id = ci.product_id
-    WHERE ci.business_process_id IN (${placeholders}) AND ci.deleted_at IS NULL
+    LEFT JOIN entity_platforms ep ON ep.entity_type = 'configuration_item' AND ep.entity_id = ci.id
+    LEFT JOIN platform_modules pm ON ep.platform_module_id = pm.id
+    LEFT JOIN platforms pl ON pm.platform_id = pl.id
+    LEFT JOIN products pp ON ep.platform_product_id = pp.id
+    WHERE ci.business_process_id IN (${sql.join(bpIds.map((id) => sql`${id}`), sql.raw(", "))}) AND ci.deleted_at IS NULL
+    GROUP BY ci.id, bp.external_id, ct.code
     ORDER BY ci.display_order
-  `));
+  `);
 }
 
 async function getDrcsForBps(bpIds: string[]) {
   if (bpIds.length === 0) return [];
-  const placeholders = bpIds.map((id) => `'${id}'`).join(",");
-  return db.execute(sql.raw(`
+  return db.execute(sql`
     SELECT drc.*, bp.external_id AS bp_external_id
     FROM delivery_readiness_checkpoints drc
     JOIN business_processes bp ON bp.id = drc.business_process_id
-    WHERE drc.business_process_id IN (${placeholders}) AND drc.deleted_at IS NULL
+    WHERE drc.business_process_id IN (${sql.join(bpIds.map((id) => sql`${id}`), sql.raw(", "))}) AND drc.deleted_at IS NULL
     ORDER BY drc.display_order
-  `));
+  `);
 }
 
 async function getSosForBps(bpIds: string[]) {
   if (bpIds.length === 0) return [];
-  const placeholders = bpIds.map((id) => `'${id}'`).join(",");
-  return db.execute(sql.raw(`
+  return db.execute(sql`
     SELECT so.*, bp.external_id AS bp_external_id
     FROM screens_objects so
     JOIN business_processes bp ON bp.id = so.business_process_id
-    WHERE so.business_process_id IN (${placeholders}) AND so.deleted_at IS NULL
+    WHERE so.business_process_id IN (${sql.join(bpIds.map((id) => sql`${id}`), sql.raw(", "))}) AND so.deleted_at IS NULL
     ORDER BY so.display_order
-  `));
+  `);
 }
 
 async function getIpsForBps(bpIds: string[]) {
   if (bpIds.length === 0) return [];
-  const placeholders = bpIds.map((id) => `'${id}'`).join(",");
-  return db.execute(sql.raw(`
+  return db.execute(sql`
     SELECT ip.*, bp.external_id AS bp_external_id
     FROM integration_points ip
     JOIN business_processes bp ON bp.id = ip.business_process_id
-    WHERE ip.business_process_id IN (${placeholders}) AND ip.deleted_at IS NULL
+    WHERE ip.business_process_id IN (${sql.join(bpIds.map((id) => sql`${id}`), sql.raw(", "))}) AND ip.deleted_at IS NULL
     ORDER BY ip.display_order
-  `));
+  `);
 }

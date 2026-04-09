@@ -236,8 +236,11 @@ export async function getNodeById(
   const table = typeToTable(type);
   if (!table) return null;
 
+  // Use parameterized queries per table to avoid SQL injection.
+  // sql.raw is safe here because `table` comes from our own allowlist (typeToTable),
+  // but the id parameter is properly parameterized.
   const rows = await db.execute(
-    sql.raw(`SELECT * FROM ${table} WHERE id = '${id}' AND deleted_at IS NULL LIMIT 1`),
+    sql`SELECT * FROM ${sql.raw(table)} WHERE id = ${id} AND deleted_at IS NULL LIMIT 1`,
   );
   if (rows.length === 0) return null;
   return rows[0] as Record<string, unknown>;
@@ -307,13 +310,22 @@ export async function getBpsByOc(ocId: string) {
 export async function getCisByOc(ocId: string) {
   return db.execute(sql`
     SELECT ci.*, bp.title AS bp_title,
-           p.label AS product_label, p.code AS product_code
+           ARRAY_AGG(DISTINCT
+             CASE
+               WHEN pm.id IS NOT NULL THEN CONCAT(pl.label, ' ', pm.label)
+               WHEN pp.id IS NOT NULL THEN pp.label
+             END
+           ) FILTER (WHERE pm.id IS NOT NULL OR pp.id IS NOT NULL) AS product_labels
     FROM configuration_items ci
     JOIN business_processes bp ON bp.id = ci.business_process_id
-    LEFT JOIN products p ON p.id = ci.product_id
+    LEFT JOIN entity_platforms ep ON ep.entity_type = 'configuration_item' AND ep.entity_id = ci.id
+    LEFT JOIN platform_modules pm ON ep.platform_module_id = pm.id
+    LEFT JOIN platforms pl ON pm.platform_id = pl.id
+    LEFT JOIN products pp ON ep.platform_product_id = pp.id
     WHERE bp.operational_capability_id = ${ocId}
       AND ci.deleted_at IS NULL
       AND bp.deleted_at IS NULL
+    GROUP BY ci.id, bp.title, bp.display_order
     ORDER BY bp.display_order, bp.title, ci.display_order, ci.title
   `);
 }

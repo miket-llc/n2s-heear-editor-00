@@ -16,12 +16,13 @@ The loop: **AI generates** draft content → **domain expert corrects** it in th
 
 Three capabilities close the loop. Build them in this order:
 
-### 1. AI Authoring Panel (highest leverage)
-The HEEAR model has an AI generation capability (Functional Audit GPT) that currently operates outside the editor via Excel/Python pipeline. The editor should be where authoring happens. An admin opens a sparse OC, clicks "Generate draft content," the panel calls the Anthropic API with structured prompts, and draft CIs/DRCs/S&Os appear as unreviewed content blocks. The domain expert reviews in place. No Excel roundtrip. The content state system is already built to receive unreviewed content.
+### 1. AI Authoring Panel ✅ BUILT
+Per-BP "Generate CIs & DRCs" button in OcDoc. Calls Anthropic API with full hierarchy context (VS→BC→OC→BP lineage + existing content for dedup), inserts entities with unreviewed `content_reviews`, refreshes UI via TanStack Query invalidation. Feature-gated by `ANTHROPIC_API_KEY` env var.
 
-- **Target component:** `OcDoc.tsx` (the actual OC editor — note: `OcEditor.tsx` exists but is dead code, not rendered by AppLayout)
-- **API:** Anthropic Messages API, claude-sonnet-4-20250514, max_tokens 4000. Key via env var.
-- **Prompt foundation:** HEEAR schema rules + OC context (title, existing BPs, hierarchy position)
+- **Route:** `GET /api/ai-generate/status`, `POST /api/ai-generate/bp/:bpId`
+- **Service:** `ai-generate.service.ts` — prompt construction, Zod response validation, entity insertion, audit logging
+- **Frontend:** `AiGenerateButton.tsx` rendered inside each expanded BP in `OcDoc.tsx`
+- **Config:** optional `ANTHROPIC_API_KEY` + `ANTHROPIC_MODEL` (default claude-sonnet-4-20250514)
 
 ### 2. Downstream Read API
 The Active Playbook currently seeds from exported Excel. The editor should expose a read-only API surface with API key auth so the Playbook queries live data. When a reviewer confirms a correction at 2pm, a consultant sees it at 3pm.
@@ -120,6 +121,7 @@ Routes registered in `apps/api/src/routes/index.ts`, all under `/api` prefix. Sw
 | `quality.ts` | Coverage, flags, health metrics |
 | `references.ts` | External source references CRUD |
 | `variants.ts` | Region-specific content variants, region endpoints |
+| `ai-generate.ts` | AI content generation status + per-BP generation |
 
 ### Web App (`apps/web`)
 
@@ -163,25 +165,40 @@ When `AUTH_BYPASS=true`, the auth plugin injects a hardcoded user on every reque
 
 The approved UI mockup is at `docs/mockups/oc-editor-v2.html` (open in browser). Key design decisions:
 
-- Deep navy background (`#0d1117`), bioluminescent cyan accent (`#38bdf8`)
+- Deep navy background (`#060a12`–`#0c1018`), bioluminescent cyan accent (`#3ecfff`), glass-morphism topbar
 - **Lineage bar**: always-visible orientation bar below OC title with color-coded reference labels (HEEAR 2.0 name, Product team name, EDUCAUSE name)
 - **Content state system**: Three states — unreviewed (gray), confirmed (emerald), flagged (rose) — visible via left borders, chips, state dots
 - **Navigator**: Queue mode (default, grouped by status) and Hierarchy mode toggle
 - Color-coded badges: VS=cyan, BC=violet, OC=emerald, BP=amber
 
-## Current State (as of 2025-04-08 audit)
+## Current State (as of 2025-04-08)
 
-**What works:** Content review 3-state machine, inline editing (BP/CI/DRC/OC), import/export pipeline, quality dashboard (real queries, not stubs), markdown rendering in content blocks, references system (7 source types), screens & objects in BP docs, 45+ integration tests passing, lint clean, zero TS errors.
+**What works:** Content review 3-state machine, inline editing (BP/CI/DRC/OC), import/export pipeline, quality dashboard (real queries, not stubs), markdown rendering, references system (7 source types), screens & objects in BP docs, AI authoring panel (per-BP generation of CIs/DRCs via Anthropic API), product badges on CIs (2,317 CIs tagged with Banner/Colleague modules), 80 tests passing, lint clean, zero TS errors.
 
 **Known issues:**
-- `OcEditor.tsx` is dead code — `OcDoc.tsx` is the active editor (AppLayout renders OcDoc, not OcEditor)
-- Two routing systems coexist: `activeOcId` (legacy) and `selectedNode` (new) in Zustand store — causes confusing branching in AppLayout
+- `OcEditor.tsx` is dead code — `OcDoc.tsx` is the active editor
+- Two routing systems coexist: `activeOcId` (legacy) and `selectedNode` (new) — causes confusing branching in AppLayout
 - All BPs + CIs + DRCs load upfront per OC, even when collapsed — no pagination
 - Flag notes are write-once (must resolve and re-flag to change)
 - No visible audit trail in UI (audit_log table exists but no query endpoint or UI)
 - SQL injection risk in `export.service.ts` (region string interpolation) and `hierarchy.repository.ts` (`sql.raw()` with interpolated id in `getNodeById`)
+- **Product data model is wrong:** flat `products` table conflates ERPs (Banner, Colleague), modules (Student, Finance, HR), and platform products (CRM Advise, DegreeWorks). Needs restructuring into `platforms` + `platform_modules` + `offering_tiers` — see plan below.
+- **Seed parser behind:** only reads v25 BP workbook. SME Review Kit v16 (per-OC sheets with SME corrections, Banner/Colleague notes) is not ingested yet. Latest is `seed-data/heear_sme_review_kit_v16_5.xlsx`.
 
 **API gaps vs Phase 1 spec:** ~50% built. Missing: hierarchy CRUD (POST/PUT/DELETE), leaf entity create/delete, assignment management endpoints, audit log query, vocabulary/role lookups, integration points in BP document response.
+
+## Next: Product Taxonomy + SME Kit Ingestion
+
+The `products` table must be restructured to support Ellucian's real product model:
+
+- **ERPs:** Banner, Colleague, Ellucian Student (new, replaces both). Customers always have one.
+- **Modules:** Student, Finance, HR, Advancement, Financial Aid — per ERP.
+- **Platform products:** CRM Advise, DegreeWorks, SmartPlan, etc. — sold separately, shared across Banner/Colleague. Disappear under Ellucian Student.
+- **Offering tiers:** Essentials → Select → Advanced (Ellucian Student only, each superset of prior).
+
+A CI can apply to both Banner HR and Colleague HR simultaneously. The entity-product relationship is many-to-many.
+
+The SME Review Kit v16 has one sheet per OC with structured sections (BPs, CIs, DRCs, S&Os) including SME review status, corrections, and Banner/Colleague-specific form code references in Notes fields. A new parser must replace or supplement the v25 BP workbook parser.
 
 ## Key Reference Files
 
@@ -192,6 +209,8 @@ The approved UI mockup is at `docs/mockups/oc-editor-v2.html` (open in browser).
 | `apps/api/migrations/001_schema.sql` | Complete database schema |
 | `packages/shared/src/schemas/hierarchy.ts` | Entity Zod schemas (API contract) |
 | `apps/api/src/seed/index.ts` | Seed orchestrator (Excel → DB) |
+| `apps/api/src/services/ai-generate.service.ts` | AI generation: prompt, API call, entity insertion |
+| `seed-data/heear_sme_review_kit_v16_5.xlsx` | Latest SME Review Kit (not yet ingested) |
 
 ## Testing
 
