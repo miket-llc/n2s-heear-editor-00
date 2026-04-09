@@ -125,7 +125,9 @@ export function HierarchyNavigator({ filter }: Props) {
               aria-label={isExpanded ? `Collapse ${node.title}` : `Expand ${node.title}`}
               aria-expanded={isExpanded}
             >
-              &#x25B8;
+              <svg width="16" height="16" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                <path d="M7 4l6 6-6 6" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/>
+              </svg>
             </button>
           ) : (
             <span className="tree-chevron" aria-hidden="true" />
