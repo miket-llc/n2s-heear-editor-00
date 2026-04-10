@@ -1,6 +1,5 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
-import { useSetReviewState, useFlagContent, useResolveFlag, useUpdateContent } from "../lib/hooks";
-import { useAppStore } from "../store/app-store";
+import { useSetReviewState, useFlagContent, useResolveFlag, useUpdateContent, useCurrentUser } from "../lib/hooks";
 import { renderMarkdown } from "../lib/markdown";
 import type { ContentReview } from "../lib/hooks";
 
@@ -31,7 +30,7 @@ export function ContentBlock({
   const [showFlagInput, setShowFlagInput] = useState(false);
   const [flagNoteInput, setFlagNoteInput] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const user = useAppStore((s) => s.user);
+  const { data: user } = useCurrentUser();
 
   // Editing state
   const [isEditing, setIsEditing] = useState(false);

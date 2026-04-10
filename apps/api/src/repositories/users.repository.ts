@@ -63,3 +63,19 @@ export async function listUsers(): Promise<User[]> {
   `);
   return (rows as unknown as UserRow[]).map(rowToUser);
 }
+
+/**
+ * List users by role. Used by GET /api/auth/impersonate-targets to fetch
+ * the reviewer whitelist; never expose admins or other roles through this
+ * helper without auditing the caller (admin-on-admin impersonation must
+ * not be possible).
+ */
+export async function listUsersByRole(role: User["role"]): Promise<User[]> {
+  const rows = await db.execute(sql`
+    SELECT id, email, display_name, role, created_at, updated_at
+    FROM users
+    WHERE role = ${role}
+    ORDER BY display_name
+  `);
+  return (rows as unknown as UserRow[]).map(rowToUser);
+}

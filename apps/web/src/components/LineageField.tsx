@@ -1,6 +1,5 @@
 import { useState, useRef, useEffect } from "react";
-import { useUpdateContent } from "../lib/hooks";
-import { useAppStore } from "../store/app-store";
+import { useUpdateContent, useCurrentUser } from "../lib/hooks";
 
 interface Props {
   label: string;
@@ -11,7 +10,7 @@ interface Props {
 }
 
 export function LineageField({ label, colorClass, value, fieldName, entityId }: Props) {
-  const user = useAppStore((s) => s.user);
+  const { data: user } = useCurrentUser();
   const isAdmin = user?.role === "admin";
   const [editing, setEditing] = useState(false);
   const [editValue, setEditValue] = useState(value ?? "");

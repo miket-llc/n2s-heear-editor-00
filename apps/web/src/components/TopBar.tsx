@@ -1,5 +1,7 @@
 import { Link, useLocation } from "react-router-dom";
 import { useAppStore } from "../store/app-store";
+import { useCurrentUser } from "../lib/hooks";
+import { UserMenu } from "./UserMenu";
 
 function SunIcon() {
   return (
@@ -26,21 +28,12 @@ function MoonIcon() {
 }
 
 export function TopBar() {
-  const user = useAppStore((s) => s.user);
+  const { data: user } = useCurrentUser();
   const theme = useAppStore((s) => s.theme);
   const toggleTheme = useAppStore((s) => s.toggleTheme);
   const location = useLocation();
 
   const isLight = theme === "light";
-
-  const initials = user
-    ? user.display_name
-        .split(" ")
-        .map((w) => w[0])
-        .join("")
-        .slice(0, 2)
-        .toUpperCase()
-    : "";
 
   return (
     <div className="topbar">
@@ -66,12 +59,7 @@ export function TopBar() {
       >
         {isLight ? <MoonIcon /> : <SunIcon />}
       </button>
-      {user && (
-        <div className="topbar-user">
-          <div className="avatar">{initials}</div>
-          {user.display_name}
-        </div>
-      )}
+      <UserMenu />
     </div>
   );
 }

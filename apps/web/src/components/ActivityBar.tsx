@@ -2,6 +2,7 @@ import { useNavigate } from "react-router-dom";
 import { Compass, ClipboardCheck, Activity, Sparkles, Settings } from "lucide-react";
 import { useAppStore } from "../store/app-store";
 import type { ActivityMode } from "../store/app-store";
+import { useCurrentUser } from "../lib/hooks";
 
 const MODES: { mode: ActivityMode; Icon: typeof Compass; label: string; shortLabel: string }[] = [
   { mode: "explore", Icon: Compass, label: "Explore the model", shortLabel: "Explore" },
@@ -14,7 +15,7 @@ export function ActivityBar() {
   const activeMode = useAppStore((s) => s.activeMode);
   const setActiveMode = useAppStore((s) => s.setActiveMode);
   const selectedNode = useAppStore((s) => s.selectedNode);
-  const user = useAppStore((s) => s.user);
+  const { data: user } = useCurrentUser();
   const navigate = useNavigate();
 
   const handleClick = (mode: ActivityMode) => {

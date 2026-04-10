@@ -1,5 +1,5 @@
 import { useNavigate } from "react-router-dom";
-import { useReviewQueue } from "../lib/hooks";
+import { useReviewQueue, useCurrentUser } from "../lib/hooks";
 import { useAppStore } from "../store/app-store";
 import type { OCSummary } from "../lib/hooks";
 
@@ -21,7 +21,7 @@ function progressClass(pct: number): string {
 }
 
 export function QueueNavigator({ filter, activeOcId }: Props) {
-  const user = useAppStore((s) => s.user);
+  const { data: user } = useCurrentUser();
   const setSelectedNode = useAppStore((s) => s.setSelectedNode);
   const navigate = useNavigate();
   const { data: queue, isLoading } = useReviewQueue(user?.id ?? null);

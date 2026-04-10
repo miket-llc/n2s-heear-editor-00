@@ -13,6 +13,10 @@ export default defineConfig({
       // Deterministic 32-byte (64 hex char) test key. Not a real secret.
       SESSION_KEY:
         "00000000000000000000000000000000000000000000000000000000deadbeef",
+      // R-02: dev login picker on for tests; production override only fires
+      // when NODE_ENV==="production", which we never set in vitest.
+      DEV_LOGIN_ENABLED: "true",
+      NODE_ENV: "test",
     },
   },
 });

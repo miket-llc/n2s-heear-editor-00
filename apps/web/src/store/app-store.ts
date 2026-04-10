@@ -1,5 +1,4 @@
 import { create } from "zustand";
-import type { User } from "@heear/shared";
 
 export type ActivityMode = "explore" | "review" | "heal" | "amplify";
 
@@ -9,8 +8,8 @@ export interface SelectedNode {
 }
 
 interface AppState {
-  user: User | null;
-  setUser: (user: User) => void;
+  // R-02: user lives in TanStack Query (`useCurrentUser`), not here. Avoids
+  // a stale duplicate when impersonation flips identity mid-session.
 
   activeMode: ActivityMode;
   setActiveMode: (mode: ActivityMode) => void;
@@ -48,9 +47,6 @@ function getInitialTheme(): "dark" | "light" {
 }
 
 export const useAppStore = create<AppState>((set) => ({
-  user: null,
-  setUser: (user) => set({ user }),
-
   activeMode: "explore",
   setActiveMode: (mode) =>
     set(() => {

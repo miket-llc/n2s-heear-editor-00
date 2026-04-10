@@ -1,14 +1,89 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { apiFetch } from "./api";
-import type { User } from "@heear/shared";
+import { useNavigate } from "react-router-dom";
+import { apiFetch, UnauthorizedError } from "./api";
+import type {
+  LoginResponse,
+  LogoutResponse,
+  MeResponse,
+  UserListResponse,
+} from "@heear/shared";
 
 // --- Auth ---
+
+/**
+ * Current authenticated user (or impersonated reviewer + impersonator).
+ *
+ * Uses MeResponse so callers can read `impersonated_by` directly. No retry
+ * on 401 — the api.ts interceptor handles the redirect; retrying would
+ * only delay it.
+ */
 export function useCurrentUser() {
-  return useQuery<User>({
+  return useQuery<MeResponse>({
     queryKey: ["auth", "me"],
     queryFn: () => apiFetch("/auth/me"),
+    retry: (failureCount, error) => {
+      if (error instanceof UnauthorizedError) return false;
+      return failureCount < 1;
+    },
   });
 }
+
+/**
+ * Public list of seeded users for the login picker. Returns 404 (and an
+ * ApiError here) when DEV_LOGIN_ENABLED is false on the server, which is
+ * the production behavior.
+ */
+export function useUsers() {
+  return useQuery<UserListResponse>({
+    queryKey: ["auth", "users"],
+    queryFn: () => apiFetch("/auth/users"),
+    // No retry — if the picker is disabled, retrying won't enable it.
+    retry: false,
+    staleTime: 60 * 1000,
+  });
+}
+
+/**
+ * Dev login by email. On success clears the entire query cache (no per-user
+ * key leaks across sessions) and primes /auth/me with the new user so the
+ * post-login navigate doesn't blink an extra fetch.
+ */
+export function useLogin() {
+  const queryClient = useQueryClient();
+  return useMutation<LoginResponse, Error, { email: string }>({
+    mutationFn: (params) =>
+      apiFetch("/auth/login", {
+        method: "POST",
+        body: JSON.stringify(params),
+      }),
+    onSuccess: (data) => {
+      queryClient.clear();
+      queryClient.setQueryData<MeResponse>(["auth", "me"], {
+        ...data.user,
+        impersonated_by: null,
+      });
+    },
+  });
+}
+
+/**
+ * Logout. Clears the cache and navigates to /login. The navigate is in the
+ * hook (not the caller) so every logout site has the same behavior — UI
+ * components just call mutate().
+ */
+export function useLogout() {
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  // Default TVariables (void) lets `logout.mutate()` be called with no args.
+  return useMutation<LogoutResponse, Error>({
+    mutationFn: () => apiFetch("/auth/logout", { method: "POST" }),
+    onSuccess: () => {
+      queryClient.clear();
+      navigate("/login", { replace: true });
+    },
+  });
+}
+
 
 // --- Hierarchy tree ---
 export type ReadinessState = "draft" | "in_review" | "reviewed" | "blessed";
