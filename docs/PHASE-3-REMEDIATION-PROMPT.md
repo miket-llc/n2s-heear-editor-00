@@ -157,20 +157,146 @@ browser. Keep this PR tight; do not start any Review-mode rebuild work here.
   distinguish "acting as X" from "is X".
 
 **R-03. Assignment API**
-- `GET /api/assignments?reviewer_id=` — assignments for a reviewer.
-- `GET /api/assignments/me` — assignments for `request.user`.
-- `POST /api/assignments` (admin only) — assign an OC to a reviewer.
-- `PUT /api/assignments/:id` — update status (`not_started` →
-  `in_progress` → `complete`).
-- Wire `GET /api/review/queue` to read from `review_assignments`, not from
-  all OCs. Non-admin users only see their own queue.
-- Repository, service, route split as per the existing pattern. Zod on
-  every input. Audit log on every mutation.
+
+R-03 is the load-bearing seam for R-04..R-07. Get the contract right, get
+the seed right, and the rest is rendering.
+
+*New file layout (follow the existing pattern; no shortcuts):*
+- `apps/api/src/repositories/assignments.repository.ts`
+- `apps/api/src/services/assignments.service.ts`
+- `apps/api/src/routes/assignments.ts` (registered in `routes/index.ts`)
+- `packages/shared/src/schemas/assignments.ts` (export from package index)
+- `apps/api/src/seed/assignments.ts` (called from `seed/index.ts`)
+
+*Routes:*
+- `GET /api/assignments/me` — assignments for `request.user`. **Reads
+  `request.user.id`, not a query param.** When an admin is impersonating
+  a reviewer, `request.user` IS the reviewer, so the acting reviewer's
+  queue comes back automatically. This is the path you wire R-05's left
+  pane to.
+- `GET /api/assignments?reviewer_id=&status=` — admin-only cross-reviewer
+  view. Apply `requireRole("admin")`. Non-admin requests get 403, even
+  when `reviewer_id` matches the caller (use `/me` for self).
+- `POST /api/assignments` (admin only) — body `{ oc_id, reviewer_id }`.
+  Insert into `review_assignments` with status `not_started`. Idempotent
+  on the existing unique constraint `(oc_id, reviewer_id)`: return 200
+  with the existing row instead of 409, so bulk-assign in R-04 can be
+  re-run safely.
+- `POST /api/assignments/bulk` (admin only) — body
+  `{ reviewer_id, scope: { vs_id?, bc_id? } }`. Resolves the scope to
+  every OC under it and creates the assignments in one transaction.
+  R-04 needs this for the bulk-assign UI; defining it here keeps the
+  contract honest.
+- `PUT /api/assignments/:id` — update `status`. Body
+  `{ status: "not_started" | "in_progress" | "complete" }`. Side effects:
+  set `started_at = now()` on first transition out of `not_started`; set
+  `completed_at = now()` on transition to `complete`; clear them on the
+  reverse direction. Authorization: admin OR the assigned reviewer
+  (acting user). No one else.
+- `DELETE /api/assignments/:id` (admin only) — hard delete is fine here;
+  `review_assignments` is bookkeeping, not source-of-truth content. The
+  audit log entry is the durable record.
+
+*Queue rewire (smaller than it sounds):*
+- `getReviewQueue` already reads from `review_assignments`. The change
+  is at the route layer: drop `?user_id=` from `GET /api/review/queue`
+  and read `request.user.id` instead. Add a 410 Gone or just delete the
+  query-param branch — there is no caller in the web app today that
+  passes `user_id` for someone other than the current user. Update the
+  one `useReviewQueue(userId)` call site to drop the argument.
+
+*Repository helper R-06 will need:*
+- `isReviewerAssignedToOC(reviewerId, ocId): Promise<boolean>` — used by
+  the R-06 service-layer guard so a reviewer cannot bless content on an
+  OC they were never assigned. Add it now in
+  `assignments.repository.ts` even though it has no caller in R-03; it
+  unblocks R-06 without forcing a cross-PR refactor. Keep it pure (no
+  audit log writes).
+
+*Seed data — non-optional:*
+- R-03 also seeds `review_assignments`. Without seed data, R-04 ships an
+  empty admin table and R-05/R-07 have nothing to test against. Spec:
+  - 12 OCs assigned to Janet (`reviewer-1` UUID), 8 to Marcus, 5 to
+    Sara, distributed across at least 3 different value streams so the
+    R-04 bulk-assign UI has variety.
+  - 2 of Janet's OCs in `in_progress`, 1 in `complete`, the rest
+    `not_started`. Marcus and Sara stay `not_started` so the queue
+    grouping in R-05 has every bucket populated.
+  - Idempotent on the `(oc_id, reviewer_id)` unique constraint.
+  - Pin OC selection by `external_id`, not by `id`, so the seed survives
+    a re-import.
+
+*Impersonation interaction (test these explicitly):*
+- An admin impersonating a reviewer:
+  - `GET /api/assignments/me` → reviewer's queue (acting user). PASS.
+  - `GET /api/assignments?reviewer_id=...` → 403 (acting role is
+    reviewer; the read-only-while-impersonating guard is for mutations,
+    but `requireRole("admin")` catches this on the read side). PASS.
+  - `POST /api/assignments` → 403 from the impersonation guard
+    (mutation while impersonating), not from the role check. The 403
+    body should still be `{ error: "Read-only while impersonating", … }`
+    so the UI can show "exit impersonation" hint instead of "you are
+    not an admin." Verify the ordering in `auth.ts` is right.
+  - `PUT /api/assignments/:id` → 403 from the impersonation guard.
+- Admin not impersonating: full access. Reviewer not impersonated: only
+  `/me` and `PUT` on own assignments.
+
+*Zod schemas (export from `@heear/shared`):*
+- `ReviewAssignmentSchema` (mirrors the row + ISO timestamps)
+- `AssignmentStatusSchema` (`"not_started" | "in_progress" | "complete"`)
+- `CreateAssignmentRequestSchema`
+- `BulkCreateAssignmentRequestSchema`
+- `UpdateAssignmentRequestSchema`
+- Response wrappers: `AssignmentListResponseSchema`,
+  `AssignmentResponseSchema`
+
+*Audit log on every mutation* — `user_id` is the acting user (reviewer
+during impersonation, but mutations are blocked anyway), `entity_type =
+"review_assignment"`, `entity_id = assignment.id`, old/new JSONB values
+with the full row before/after. Bulk creates write one audit row per
+inserted assignment (not one for the bulk call) so the audit trail
+matches reality.
+
+*Acceptance tests (`apps/api/src/routes/assignments.integration.test.ts`):*
+1. Admin POSTs an assignment, GET /me as that reviewer returns it.
+2. POST is idempotent: same `(oc_id, reviewer_id)` returns 200 with the
+   existing row, not 409.
+3. Reviewer A cannot PUT status on Reviewer B's assignment (403).
+4. Non-admin GET `/api/assignments?reviewer_id=...` is 403 even for own id.
+5. PUT to `complete` sets `completed_at`; PUT back to `in_progress`
+   clears it.
+6. Bulk-assign by VS creates assignments for every OC under that VS,
+   skipping any already-assigned `(oc_id, reviewer_id)` pair.
+7. Impersonating admin: `POST /api/assignments` returns 403 with the
+   "Read-only while impersonating" body shape.
+8. Impersonating admin: `GET /api/assignments/me` returns the acting
+   reviewer's queue.
 
 **R-04. Assignment admin UI**
-- Admin-only `/assignments` page. Table: OC, reviewer, status, assigned
-  date, started date. Bulk assign by VS or BC. Simple, not pretty.
-- Gated on `request.user.role === 'admin'`.
+- Admin-only `/assignments` page. Table: OC (with VS/BC breadcrumb),
+  reviewer, status, assigned date, started date, completed date. Sort
+  by reviewer + status. Filter by reviewer dropdown (populated from
+  `GET /api/auth/impersonate-targets`, which is already the reviewer
+  whitelist). Bulk assign by VS or BC via a modal. Simple, not pretty.
+- Gated at the `<RequireAdmin>` route guard layer (new sibling to
+  `<RequireAuth>`, not a per-page check). Reads
+  `useCurrentUser().data.role !== "admin"` and renders the
+  acting-as-reviewer empty state described below.
+- **Acting-as-reviewer behavior** (resolves the two R-02b open
+  questions): when the current user is impersonating, every admin-only
+  route — `/assignments` plus any future admin pages — does NOT
+  navigate away. It renders an inline empty-state panel:
+  > "This page requires admin role. You are currently viewing as
+  > {reviewer.display_name}. Exit impersonation to continue."
+  with a single CTA button that calls `useExitImpersonation()`. This
+  preserves the admin's location across an impersonation round-trip
+  (auto-redirect would erase it) and makes the read-only guard's
+  intent visible to the admin instead of looking like a generic 403.
+- The `<RequireAdmin>` component lives in
+  `apps/web/src/components/RequireAdmin.tsx`. Use it as
+  `<Route element={<RequireAdmin />}><Route path="/assignments" … /></Route>`.
+  Do NOT spread admin checks across page components — one gate, one
+  audit point.
 
 ### Review mode rebuild
 
@@ -407,3 +533,100 @@ deliberate creative extension: cheap on this foundation, high-value for
 the CEO demo, and forces the session shape to distinguish "is X" from
 "acting as X" before R-03 builds assignment UI on top. Read the expanded
 R-02 section above before starting.
+
+### 2026-04-10 — R-02 + R-02b closed, R-03 expanded
+
+**R-02 landed** (commit `1615b55`). Login picker, `<RequireAuth>` route
+guard, `apiFetch` credentials fix, 401 interceptor, full impersonation
+backend including the read-only mutation guard, nested-impersonation
+409, `requireRole("admin")` preHandler exported and applied to
+`/auth/impersonate-targets`. Session shape carries `{ user: actingUser,
+impersonated_by: Impersonator | null }` so R-03 can distinguish "is X"
+from "acting as X" without rework.
+
+**R-02b landed** (commit `c52b840`). 7 files / 673 insertions of pure
+frontend on top of the R-02 backend. ImpersonationBanner, picker modal,
+UserMenu admin item, RequireAuth banner mount, three new hooks
+(`useImpersonateTargets`, `useImpersonate`, `useExitImpersonation`),
+globals.css `.impersonating` offset rule. Cache hygiene confirmed: cache
+clear + `/auth/me` prime on enter, cache clear + refetch on exit. Web
+vitest 7/7, API auth integration 25/25, typecheck + scoped lint + build
+all green.
+
+**Verdict on R-02b:**
+- Server is the trust boundary; UI consumes. Right call.
+- `UserMenu` correctly belt-and-braces — both `role === "admin"` AND
+  `impersonated_by === null` checks. Either alone is sufficient given
+  the session shape, but the explicit pair makes intent obvious to the
+  next reader and is cheap.
+- `ImpersonationBanner` toggles `html.impersonating` via `useEffect`
+  with cleanup. The CSS offset rule scopes to `.app-shell` and
+  `.auth-shell`, leaving `.login-page` untouched — correct, because
+  impersonation cannot persist across logout.
+- `RequireAuth` mounts the banner alongside `<Outlet />` so every
+  authenticated route inherits the gate without per-route plumbing.
+  This is exactly the seam R-04 will reuse for `<RequireAdmin>`.
+
+**Two open questions from the R-02b dev — both resolved in R-04, not
+R-03:**
+
+1. *"Should impersonating FROM admin-only routes navigate away?"* —
+   No. Render an inline empty-state panel with a single
+   "Exit impersonation" CTA that calls `useExitImpersonation()`.
+   Auto-redirect would erase the admin's location across the
+   round-trip; the panel preserves it. Spec'd in R-04 above.
+2. *"Should admin-gated routes bounce acting reviewers or render a
+   panel?"* — Same answer. Render the panel. One gate, one audit
+   point: a new `<RequireAdmin>` layout route with the panel as its
+   only "denied" branch. R-04 owns the implementation.
+
+**R-03 expanded** (read the section above; this is just the why):
+
+- **Seed data is now in scope.** Without it, R-04 ships an empty admin
+  table and R-05/R-07 have nothing to drive. Spec is in the R-03
+  section: 25 assignments across 3 reviewers, 3+ value streams, every
+  status bucket populated, idempotent on the unique constraint, pinned
+  by `external_id` so re-imports don't drift.
+- **`POST /api/assignments/bulk` is part of R-03, not R-04.** Defining
+  the bulk contract while writing the unit-create contract keeps R-04
+  honest — the admin UI consumes a real endpoint instead of inventing
+  client-side fan-out.
+- **`isReviewerAssignedToOC()` repository helper lands in R-03 with no
+  caller.** R-06's content-review service-layer guard needs it. Adding
+  it now avoids a cross-PR refactor and forces the contract to be
+  thought through (does deletion of an assignment invalidate prior
+  blesses? No — the audit log is the durable record).
+- **POST is idempotent on the unique constraint.** Returns 200 with
+  the existing row, not 409. R-04 bulk-assign needs to be re-runnable
+  without the UI tracking what's already assigned.
+- **Queue rewire is smaller than it sounds.** `getReviewQueue` already
+  reads `review_assignments`. R-03's only change at the SQL layer is
+  zero — the work is dropping `?user_id=` from the route and reading
+  `request.user.id`. One call site in `useReviewQueue` updates.
+- **Impersonation interaction is testable.** Acceptance tests 7 and 8
+  pin the behavior: `POST /api/assignments` while impersonating
+  returns 403 with the `"Read-only while impersonating"` body shape
+  (not the role-check shape), and `GET /api/assignments/me` returns
+  the acting reviewer's queue. Both follow from the existing R-02
+  guard ordering — verifying it in R-03 is the only place this behavior
+  gets tested before R-05's review workspace consumes it.
+
+**R-03 workflow:** same as R-02 — discovery pass first (10 mins;
+`assignments.repository.ts`, `assignments.service.ts`,
+`assignments.routes.ts`, the seed file, the integration test), then plan
++ open questions back to PM, then code on green light. Do not commit
+until the 8 acceptance tests are green and `npm run lint` is clean
+(scoped to the new files; R-09b owns the global cleanup).
+
+Two soft-landing items the R-03 author should check off pre-commit:
+- The `/api/review/queue` rewire breaks any existing test that passes
+  `?user_id=`. Update or delete those tests in the same PR.
+- `seed/index.ts` order: assignments must seed AFTER OCs and AFTER
+  users. Add the call at the end of the orchestrator, not the middle.
+
+Carry-forward from R-02b that R-03 should NOT touch:
+- Do not refactor `auth.ts` plugin. The guard ordering is load-bearing
+  for R-03 acceptance test 7. If you find yourself wanting to move the
+  `requireRole` check before the impersonation guard, stop and ask.
+- Do not add an `impersonation_log` table. The audit log already
+  captures impersonation enter/exit (R-02). One audit trail is enough.
