@@ -97,12 +97,64 @@ Order matters. R-01..R-04 (identity foundation) must land before R-05..R-07
   `apps/api/src/plugins/auth.ts`, applied to every mutating route.
 - Zod schemas for login/logout in `packages/shared`.
 
-**R-02. User picker (web)**
-- `/login` page: lists seeded users, click to assume identity. Dev-only;
-  hidden behind `import.meta.env.DEV` or a build flag.
-- `TopBar.tsx` shows the current user and a switch-user affordance.
-- TanStack Query cache is keyed on user id so switching users invalidates
-  per-user data (queue, assignments, review history).
+**R-02. User picker (web) + credential plumbing**
+
+The smallest thing that proves R-01 actually works end-to-end from the
+browser. Keep this PR tight; do not start any Review-mode rebuild work here.
+
+*API additions (small, still part of R-02 because R-02 is the consumer):*
+- `GET /api/auth/users` — returns `id`, `email`, `display_name`, `role` for
+  every seeded user. Public route (add to the allowlist in `auth.ts`) so
+  the login page can render before there is a session. Guard the endpoint
+  with a new `DEV_LOGIN_ENABLED` config flag (default `true` in dev, hard
+  `false` whenever `NODE_ENV==="production"`). When disabled, return 404
+  so prod-ish environments cannot enumerate users.
+- Email normalization: seed writes emails `.toLowerCase()`; `findUserByEmail`
+  already lowercases the input. Match them on insert too so an admin UI
+  added later can't introduce a latent lookup mismatch.
+
+*Web additions:*
+- `/login` page. Hit `GET /api/auth/users`, render each as a card (avatar
+  initials, display name, role chip). Click → `POST /api/auth/login { email }`
+  → on 200, `queryClient.clear()` then navigate to `/`. Handle 401 (unknown
+  user) and network errors inline.
+- `apiFetch` in `apps/web/src/lib/api.ts` **must set `credentials: "same-origin"`**.
+  Today it omits `credentials` entirely. The Vite proxy keeps things same-
+  origin in dev so it accidentally works without it, but the cookie story
+  is fragile and will silently break the moment anyone runs the web build
+  against a separate API host. Fix it now.
+- 401 interceptor. When `apiFetch` sees a 401, invalidate
+  `["auth", "me"]` and navigate to `/login`. One place, not per-query.
+- `<RequireAuth>` route guard wrapping every route in `App.tsx` except
+  `/login`. Reads `useCurrentUser()`; on loading shows a skeleton, on
+  401/error redirects to `/login`.
+- `TopBar.tsx` gains a user menu (keep the current avatar + name, add a
+  click-through dropdown): **Switch user** (→ `/login` without logout, so
+  admin debugging keeps the option to come back), **Log out**
+  (→ `POST /api/auth/logout` → `queryClient.clear()` → `/login`).
+- TanStack Query cache keyed on `user.id` — on login and logout, call
+  `queryClient.clear()` before refetching. Anything less leaks per-user
+  state between sessions (queue, assignment list, review history).
+
+*Acceptance test:*
+- Integration test on `GET /api/auth/users`: returns all four seed users
+  when `DEV_LOGIN_ENABLED=true`, 404 when disabled.
+- React Testing Library test on `/login`: renders four cards from a
+  mocked response, clicking one calls the login endpoint.
+
+*Creative extension — do not skip, do not expand:*
+- **Admin impersonation.** When an admin is logged in, the user menu
+  shows an extra **"Impersonate reviewer…"** entry that opens a picker of
+  reviewer accounts. Selecting one calls a new `POST /api/auth/impersonate`
+  which stores `{ user: reviewer, impersonated_by: admin }` on the
+  session. A red banner locks to the top of the page ("Viewing as Marcus
+  Okonkwo — exit impersonation") until clicked. This is cheap given the
+  R-01 foundation, dramatically improves the demo (admin can walk the
+  CEO through every reviewer's experience live), and lets the admin
+  debug assignment routing without juggling browsers. If this pushes the
+  R-02 PR past two days, split the impersonation work to R-02b — but
+  plan the session shape for it now so R-03 assignment UI can
+  distinguish "acting as X" from "is X".
 
 **R-03. Assignment API**
 - `GET /api/assignments?reviewer_id=` — assignments for a reviewer.
@@ -174,6 +226,22 @@ Order matters. R-01..R-04 (identity foundation) must land before R-05..R-07
   destination. Keep `AmplifyDocPlaceholder.tsx` and
   `AmplifyNavigatorPanel.tsx` on disk but unreferenced.
 - Remove the `activeMode === "amplify"` branch from `AppLayout.tsx`.
+
+**R-09b. Lint baseline burn-in** *(added 2026-04-10 post-R-01 review)*
+- R-01 surfaced 68 pre-existing `@typescript-eslint/no-non-null-assertion`
+  violations in Wave 2 files the R-01 author did not touch
+  (`crosswalk.service.ts`, `import.service.ts`, `workbook-parser.ts`,
+  `hierarchy.repository.ts`, several `*.test.ts`, `ImportPage.tsx`,
+  `WorkflowStepsEditor.tsx`, others). CLAUDE.md still claims "lint clean"
+  — this is stale and must be true again before R-10 can enforce it.
+- Burn the 68 down to zero. Prefer replacing `foo!.bar` with explicit
+  narrowing or an early-return guard over silencing the rule. Do not
+  blanket-disable the rule.
+- No behavior changes. One PR, one commit, green `npm run lint` at the
+  end. This is gate-blocking for R-10.
+- Out of scope: the pre-existing `content.service.test.ts:84` parallel
+  flake. Track it as its own item after the sprint closes; do not expand
+  R-09b to chase it.
 
 **R-10. Regression fence**
 - Integration test: Review mode does not mount the generic `<Navigator>`
@@ -269,3 +337,73 @@ raise it; do not extend the sprint silently.
 | `docs/PHASE-1-HANDOFF.md` | Original API spec — assignment endpoints noted as gap |
 | `docs/PHASE-2-PROMPT.md` | Wave 1 vision and acceptance criteria for reference only |
 | `docs/PHASE-2B-HANDOFF.md` | Wave 2 scope — the baseline this sprint remediates |
+
+---
+
+## Execution log
+
+### 2026-04-10 — R-01 closed, R-02 expanded, R-09b inserted
+
+**R-01 landed.** Session-based login with `@fastify/secure-session`, seeded
+four users (Janet's original UUID pinned so existing `audit_log` and
+`content_reviews` FKs stay valid), `requireRole(...)` preHandler exported
+but not yet wired to routes (rolls out in R-03/R-04), 88 tests green over
+four runs, new 8-case auth integration test. AUTH_BYPASS fenced to CI +
+legacy test suite via `apps/api/vitest.config.ts`. `DEV_ADMIN_USER` is
+the R-10 grep-gate target and is now isolated to `auth.ts`.
+
+**Four fixes required before the R-01 commit lands:**
+
+1. **Makefile claim is wrong.** The R-01 author reported "no Makefile in
+   the repo — every `make` reference in CLAUDE.md is broken." This is
+   factually incorrect; `Makefile` exists at the repo root and is tracked
+   by git. The author's `git ls-files | grep -i makefile` must have run
+   from a subdirectory. Do not fold an incorrect "CLAUDE.md is stale"
+   claim into R-10. Re-verify from the repo root.
+2. **`.env.example` ships a real-looking SESSION_KEY** (a valid 64-char
+   hex string). Replace with a placeholder that fails the config Zod
+   check, e.g. `SESSION_KEY=REPLACE_ME_openssl_rand_hex_32`. Every
+   developer must generate their own; no shared key by default.
+3. **Public-route allowlist in `auth.ts:42-48`** — hook-level URL match
+   is fine for three exceptions, keep it. Promote the list to a
+   top-of-file `PUBLIC_ROUTES` const so it is trivially auditable. Route-
+   level config (`{ config: { public: true } }`) is not worth the
+   plumbing for three routes.
+4. **Email normalization on the write side.** `findUserByEmail`
+   lowercases the input but `seedUsers` inserts the raw string. Today
+   every seed email is already lowercase so it works, but the moment a
+   real admin UI writes mixed-case email the lookup silently fails.
+   Lowercase on insert in both `seedUsers` and anywhere a future user
+   row is written.
+
+Nits the R-01 author flagged and their resolutions:
+- **"Want me to add the 68-error lint cleanup as R-9.5?"** — Yes, but
+  labeled **R-09b**, scoped to `no-non-null-assertion` only, one PR, one
+  commit, gate-blocking for R-10. See R-09b above.
+- **"Commit or inspect first?"** — Commit R-01 after the four fixes
+  above land on the same branch. Do not wait for more review.
+- **"`content.service.test.ts:84` parallel flake."** — Real, pre-
+  existing, not part of R-01, not part of R-09b. Track as a post-sprint
+  issue; do not expand any R-item to chase it.
+
+**Design carry-forwards — do not close these doors in R-02/R-03:**
+- Session payload stores the full `User` object. Acceptable for Phase 3
+  (12h stale window for role changes). When R-03 adds admin role toggles,
+  add a note in the admin UI that the target user must log out and back
+  in for the new role to take effect.
+- `users` table (migration 001) has no `deleted_at` column — a
+  pre-existing violation of the "soft deletes only" non-negotiable. When
+  a user deactivation story shows up (Wave 4+), a new migration adds
+  `deleted_at` plus the matching partial index. Do not add user CRUD in
+  Phase 3 without that migration.
+- `users.repository.ts` should lowercase on both read and write (see fix
+  #4 above).
+
+**R-02 is next.** Its scope grew in response to R-01 findings — the
+frontend needs a `credentials` fix, a 401 interceptor, a `<RequireAuth>`
+route guard, and a real `GET /api/auth/users` endpoint (R-01 shipped the
+repository helper but not the route). The impersonation feature is a
+deliberate creative extension: cheap on this foundation, high-value for
+the CEO demo, and forces the session shape to distinguish "is X" from
+"acting as X" before R-03 builds assignment UI on top. Read the expanded
+R-02 section above before starting.

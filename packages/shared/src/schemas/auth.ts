@@ -13,3 +13,20 @@ export const UserSchema = z.object({
 });
 
 export type User = z.infer<typeof UserSchema>;
+
+// --- Dev-mode login (no passwords; SAML SSO is the production target) ---
+
+export const LoginRequestSchema = z.object({
+  email: z.string().email(),
+});
+export type LoginRequest = z.infer<typeof LoginRequestSchema>;
+
+export const LoginResponseSchema = z.object({
+  user: UserSchema,
+});
+export type LoginResponse = z.infer<typeof LoginResponseSchema>;
+
+export const LogoutResponseSchema = z.object({
+  ok: z.literal(true),
+});
+export type LogoutResponse = z.infer<typeof LogoutResponseSchema>;

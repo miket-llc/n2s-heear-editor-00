@@ -15,6 +15,11 @@ const ConfigSchema = z.object({
     .enum(["true", "false", "1", "0"])
     .default("false")
     .transform((v) => v === "true" || v === "1"),
+  // 32-byte session signing key, hex-encoded (64 chars).
+  // Generate with: openssl rand -hex 32
+  SESSION_KEY: z
+    .string()
+    .regex(/^[0-9a-f]{64}$/i, "SESSION_KEY must be 64 hex chars (32 bytes)"),
   LOG_LEVEL: z
     .enum(["fatal", "error", "warn", "info", "debug", "trace"])
     .default("info"),
