@@ -165,7 +165,7 @@ async function seed(): Promise<void> {
   }
   const modelResult = await parseHeearModel(sql, HEEAR_MODEL_FILE);
 
-  // Write orphans log
+  // Write orphans log + persist to DB
   const orphansLogPath = path.join(seedDataDir, "orphans.log");
   if (modelResult.orphans.length > 0) {
     const lines = [
@@ -182,6 +182,21 @@ async function seed(): Promise<void> {
     console.log(
       `\nOrphans log written: ${orphansLogPath} (${String(modelResult.orphans.length)} entries)`,
     );
+    // Persist orphans to import_orphans table for Heal mode
+    try {
+      const { insertOrphans } = await import("../repositories/heal.repository.js");
+      await insertOrphans(
+        modelResult.orphans.map((o) => ({
+          entity_type: o.entity_type,
+          external_id: o.external_id,
+          reason: o.reason,
+          source_file: HEEAR_MODEL_FILE,
+        })),
+      );
+      console.log(`  → ${String(modelResult.orphans.length)} orphans persisted to import_orphans table`);
+    } catch {
+      console.log("  → import_orphans table not available yet (run migration 010)");
+    }
   } else {
     if (fs.existsSync(orphansLogPath)) fs.unlinkSync(orphansLogPath);
     console.log("\nNo orphaned entities.");

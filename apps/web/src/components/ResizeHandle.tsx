@@ -4,9 +4,10 @@ interface Props {
   onResize: (width: number) => void;
   minWidth?: number;
   maxWidth?: number;
+  offsetLeft?: number;
 }
 
-export function ResizeHandle({ onResize, minWidth = 220, maxWidth = 600 }: Props) {
+export function ResizeHandle({ onResize, minWidth = 220, maxWidth = 600, offsetLeft = 0 }: Props) {
   const dragging = useRef(false);
   const currentWidth = useRef(300);
 
@@ -35,7 +36,7 @@ export function ResizeHandle({ onResize, minWidth = 220, maxWidth = 600 }: Props
   useEffect(() => {
     const handleMouseMove = (e: MouseEvent) => {
       if (!dragging.current) return;
-      const clamped = Math.min(maxWidth, Math.max(minWidth, e.clientX));
+      const clamped = Math.min(maxWidth, Math.max(minWidth, e.clientX - offsetLeft));
       currentWidth.current = clamped;
       onResize(clamped);
     };
@@ -53,7 +54,7 @@ export function ResizeHandle({ onResize, minWidth = 220, maxWidth = 600 }: Props
       document.removeEventListener("mousemove", handleMouseMove);
       document.removeEventListener("mouseup", handleMouseUp);
     };
-  }, [onResize, minWidth, maxWidth]);
+  }, [onResize, minWidth, maxWidth, offsetLeft]);
 
   return (
     <div

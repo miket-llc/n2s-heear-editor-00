@@ -42,6 +42,7 @@ export function App() {
       <Route path="/import" element={<ImportPage />} />
       <Route path="/export" element={<ExportPage />} />
       <Route path="/quality" element={<QualityPage />} />
+      <Route path="/settings" element={<AppLayout />} />
     </Routes>
   );
 }

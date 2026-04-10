@@ -1,6 +1,5 @@
 import { Link, useLocation } from "react-router-dom";
 import { useAppStore } from "../store/app-store";
-import type { OcDetail } from "../lib/hooks";
 
 function SunIcon() {
   return (
@@ -26,9 +25,8 @@ function MoonIcon() {
   );
 }
 
-export function TopBar({ ocDetail }: { ocDetail: OcDetail | null }) {
+export function TopBar() {
   const user = useAppStore((s) => s.user);
-  const setNavigatorMode = useAppStore((s) => s.setNavigatorMode);
   const theme = useAppStore((s) => s.theme);
   const toggleTheme = useAppStore((s) => s.toggleTheme);
   const location = useLocation();
@@ -44,10 +42,6 @@ export function TopBar({ ocDetail }: { ocDetail: OcDetail | null }) {
         .toUpperCase()
     : "";
 
-  const handleBreadcrumbClick = () => {
-    setNavigatorMode("hierarchy");
-  };
-
   return (
     <div className="topbar">
       <div className="topbar-logo">
@@ -55,19 +49,6 @@ export function TopBar({ ocDetail }: { ocDetail: OcDetail | null }) {
         <span className="topbar-logo-sep">|</span>
         <span className="topbar-logo-dim">HEEAR</span>
       </div>
-      {ocDetail && (
-        <div className="breadcrumb">
-          <Link to="/queue" className="breadcrumb-item breadcrumb-btn" onClick={handleBreadcrumbClick}>
-            {ocDetail.vs_title}
-          </Link>
-          <span className="breadcrumb-sep">&rsaquo;</span>
-          <Link to="/queue" className="breadcrumb-item breadcrumb-btn" onClick={handleBreadcrumbClick}>
-            {ocDetail.bc_title}
-          </Link>
-          <span className="breadcrumb-sep">&rsaquo;</span>
-          <span className="breadcrumb-current">{ocDetail.title}</span>
-        </div>
-      )}
       <div className="topbar-spacer" />
       <nav className="topbar-nav" aria-label="Main navigation">
         <Link to="/import" className="topbar-nav-link" aria-current={location.pathname === "/import" ? "page" : undefined}>Import</Link>

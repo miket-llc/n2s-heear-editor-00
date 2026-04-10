@@ -11,6 +11,8 @@ export function useCurrentUser() {
 }
 
 // --- Hierarchy tree ---
+export type ReadinessState = "draft" | "in_review" | "reviewed" | "blessed";
+
 export interface TreeNode {
   id: string;
   external_id: string | null;
@@ -24,6 +26,7 @@ export interface TreeNode {
   ci_count?: number;
   drc_count?: number;
   story_count?: number;
+  readiness_state?: ReadinessState;
 }
 
 export function useFullTree() {
@@ -913,5 +916,133 @@ export function useSetTestCaseReview() {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["test-cases"] });
     },
+  });
+}
+
+// ─── Heal Mode ───────────────────────────────────────────────────────────────
+
+export interface HealPulse {
+  health_pct: number;
+  total_entities: number;
+  blessed_ocs: number;
+  total_ocs: number;
+  orphan_count: number;
+  gap_count: number;
+  conflict_count: number;
+  review_confirmed: number;
+  review_total: number;
+  sparkline: { date: string; health_pct: number }[];
+  delta: { entities: number; blessed: number; orphans: number; gaps: number };
+}
+
+export function useHealthPulse() {
+  return useQuery<HealPulse>({
+    queryKey: ["heal", "pulse"],
+    queryFn: () => apiFetch("/heal/health-pulse"),
+  });
+}
+
+export interface OrphanCluster {
+  source_slug: string;
+  entity_type: string;
+  entity_count: number;
+  sample_entities: { external_id: string | null; data: Record<string, unknown> | null }[];
+  candidate_oc_id: string | null;
+  candidate_match_score: number;
+  candidate_match_label: string | null;
+  candidate_oc_external_id: string | null;
+}
+
+export function useOrphanClusters() {
+  return useQuery<OrphanCluster[]>({
+    queryKey: ["heal", "orphans"],
+    queryFn: () => apiFetch("/heal/orphan-clusters"),
+  });
+}
+
+export function useResolveOrphanCluster() {
+  const queryClient = useQueryClient();
+  return useMutation<
+    { resolved_count: number },
+    Error,
+    { slug: string; resolution: string; target_oc_id: string | null }
+  >({
+    mutationFn: (params) =>
+      apiFetch("/heal/resolve-orphan-cluster", {
+        method: "POST",
+        body: JSON.stringify(params),
+      }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["heal"] });
+    },
+  });
+}
+
+export function useResolveBulkConfident() {
+  const queryClient = useQueryClient();
+  return useMutation<
+    { resolved_count: number; slugs: string[] },
+    Error,
+    { min_confidence: number }
+  >({
+    mutationFn: (params) =>
+      apiFetch("/heal/resolve-all-confident", {
+        method: "POST",
+        body: JSON.stringify(params),
+      }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["heal"] });
+    },
+  });
+}
+
+export function useUndoOrphanResolution() {
+  const queryClient = useQueryClient();
+  return useMutation<{ restored_count: number }, Error, { slug: string }>({
+    mutationFn: (params) =>
+      apiFetch("/heal/undo-resolution", {
+        method: "POST",
+        body: JSON.stringify(params),
+      }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["heal"] });
+    },
+  });
+}
+
+export interface GapCell {
+  vs_id: string;
+  vs_title: string;
+  gap_type: string;
+  count: number;
+  entity_ids: string[];
+}
+
+export interface GapMatrix {
+  value_streams: { id: string; title: string }[];
+  gap_types: string[];
+  cells: GapCell[];
+}
+
+export function useGapMatrix() {
+  return useQuery<GapMatrix>({
+    queryKey: ["heal", "gaps"],
+    queryFn: () => apiFetch("/heal/gaps"),
+  });
+}
+
+export interface ImportLogEntry {
+  id: string;
+  timestamp: string;
+  user_name: string | null;
+  source_file: string | null;
+  operation: string;
+  details: Record<string, unknown> | null;
+}
+
+export function useImportLog() {
+  return useQuery<ImportLogEntry[]>({
+    queryKey: ["heal", "import-log"],
+    queryFn: () => apiFetch("/heal/import-log"),
   });
 }

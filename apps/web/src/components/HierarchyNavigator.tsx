@@ -23,6 +23,20 @@ const BADGE_LABEL: Record<string, string> = {
   business_process: "BP",
 };
 
+const READINESS_LABELS: Record<string, string> = {
+  draft: "Draft",
+  in_review: "In Review",
+  reviewed: "Reviewed",
+  blessed: "Blessed",
+};
+
+const READINESS_INITIALS: Record<string, string> = {
+  draft: "D",
+  in_review: "R",
+  reviewed: "V",
+  blessed: "B",
+};
+
 function matchesFilter(node: TreeNode, lower: string): boolean {
   if (node.title.toLowerCase().includes(lower)) return true;
   if (node.children?.some((c) => matchesFilter(c, lower))) return true;
@@ -131,10 +145,18 @@ export function HierarchyNavigator({ filter }: Props) {
           ) : (
             <span className="tree-chevron" aria-hidden="true" />
           )}
-          <span className={`tree-badge ${BADGE_CLASS[node.type] ?? ""}`}>
+          <span className={`tree-type-hint ${BADGE_CLASS[node.type] ?? ""}`}>
             {BADGE_LABEL[node.type] ?? ""}
           </span>
           <span className="tree-label">{node.title}</span>
+          {node.type === "operational_capability" && node.readiness_state && (
+            <span
+              className={`tree-readiness-dot readiness-${node.readiness_state}`}
+              title={READINESS_LABELS[node.readiness_state] ?? ""}
+            >
+              {READINESS_INITIALS[node.readiness_state] ?? ""}
+            </span>
+          )}
           {/* Density indicators for BPs */}
           {isBp && (node.ci_count ?? 0) > 0 && (
             <span className="tree-density" title={`${String(node.ci_count)} CIs, ${String(node.drc_count ?? 0)} DRCs`}>

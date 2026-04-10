@@ -1,6 +1,8 @@
 import { sql } from "drizzle-orm";
 import { db } from "../db.js";
 
+export type ReadinessState = "draft" | "in_review" | "reviewed" | "blessed";
+
 export interface TreeNode {
   id: string;
   external_id: string | null;
@@ -14,6 +16,7 @@ export interface TreeNode {
   ci_count?: number;
   drc_count?: number;
   story_count?: number;
+  readiness_state?: ReadinessState;
 }
 
 export async function getHierarchyTree(opts: {
@@ -160,9 +163,64 @@ async function searchTree(search: string): Promise<TreeNode[]> {
   }));
 }
 
+async function getOcReadinessMap(): Promise<Map<string, ReadinessState>> {
+  const rows = await db.execute(sql`
+    SELECT
+      oc.id,
+      oc.sme_review_status,
+      COALESCE(rs.confirmed, 0)::int AS confirmed,
+      COALESCE(rs.flagged, 0)::int AS flagged,
+      COALESCE(rs.total, 0)::int AS total,
+      EXISTS(SELECT 1 FROM review_assignments ra WHERE ra.oc_id = oc.id) AS has_assignment
+    FROM operational_capabilities oc
+    LEFT JOIN LATERAL (
+      SELECT
+        COUNT(*) FILTER (WHERE cr.state = 'confirmed') AS confirmed,
+        COUNT(*) FILTER (WHERE cr.state = 'flagged') AS flagged,
+        COUNT(*) AS total
+      FROM content_reviews cr
+      WHERE cr.entity_id IN (
+        SELECT bp.id FROM business_processes bp
+        WHERE bp.operational_capability_id = oc.id AND bp.deleted_at IS NULL
+        UNION ALL
+        SELECT ci.id FROM configuration_items ci
+        JOIN business_processes bp ON bp.id = ci.business_process_id
+        WHERE bp.operational_capability_id = oc.id AND ci.deleted_at IS NULL AND bp.deleted_at IS NULL
+        UNION ALL
+        SELECT drc.id FROM delivery_readiness_checkpoints drc
+        JOIN business_processes bp ON bp.id = drc.business_process_id
+        WHERE bp.operational_capability_id = oc.id AND drc.deleted_at IS NULL AND bp.deleted_at IS NULL
+      )
+    ) rs ON true
+    WHERE oc.deleted_at IS NULL
+  `);
+
+  const map = new Map<string, ReadinessState>();
+  for (const r of rows) {
+    const status = r.sme_review_status as string | null;
+    const confirmed = r.confirmed as number;
+    const flagged = r.flagged as number;
+    const total = r.total as number;
+    const hasAssignment = r.has_assignment as boolean;
+
+    let state: ReadinessState;
+    if (status === "approved") {
+      state = "blessed";
+    } else if (total > 0 && confirmed === total && flagged === 0) {
+      state = "reviewed";
+    } else if (hasAssignment || confirmed > 0 || flagged > 0) {
+      state = "in_review";
+    } else {
+      state = "draft";
+    }
+    map.set(r.id as string, state);
+  }
+  return map;
+}
+
 export async function getFullTree(): Promise<TreeNode[]> {
   // Load all levels in parallel for the hierarchy navigator (including BPs)
-  const [vsRows, bcRows, ocRows, bpRows] = await Promise.all([
+  const [vsRows, bcRows, ocRows, bpRows, readinessMap] = await Promise.all([
     db.execute(sql`
       SELECT id, external_id, title, display_order
       FROM value_streams WHERE deleted_at IS NULL
@@ -192,6 +250,7 @@ export async function getFullTree(): Promise<TreeNode[]> {
       WHERE bp.deleted_at IS NULL
       ORDER BY bp.display_order, bp.title
     `),
+    getOcReadinessMap(),
   ]);
 
   // Build BP → OC map
@@ -231,6 +290,7 @@ export async function getFullTree(): Promise<TreeNode[]> {
       parent_id: bcId,
       child_count: bpChildren.length,
       children: bpChildren,
+      readiness_state: readinessMap.get(ocId) ?? "draft",
     };
     const arr = ocByBc.get(bcId);
     if (arr) arr.push(node);

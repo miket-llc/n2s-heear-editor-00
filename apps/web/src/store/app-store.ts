@@ -1,6 +1,8 @@
 import { create } from "zustand";
 import type { User } from "@heear/shared";
 
+export type ActivityMode = "explore" | "review" | "heal" | "amplify";
+
 export interface SelectedNode {
   type: "value_stream" | "business_capability" | "operational_capability" | "business_process";
   id: string;
@@ -9,6 +11,9 @@ export interface SelectedNode {
 interface AppState {
   user: User | null;
   setUser: (user: User) => void;
+
+  activeMode: ActivityMode;
+  setActiveMode: (mode: ActivityMode) => void;
 
   navigatorMode: "queue" | "hierarchy";
   setNavigatorMode: (mode: "queue" | "hierarchy") => void;
@@ -45,6 +50,15 @@ function getInitialTheme(): "dark" | "light" {
 export const useAppStore = create<AppState>((set) => ({
   user: null,
   setUser: (user) => set({ user }),
+
+  activeMode: "explore",
+  setActiveMode: (mode) =>
+    set(() => {
+      const navigatorMode: "queue" | "hierarchy" =
+        mode === "review" ? "queue"
+        : "hierarchy";
+      return { activeMode: mode, navigatorMode };
+    }),
 
   navigatorMode: "queue",
   setNavigatorMode: (mode) => set({ navigatorMode: mode }),

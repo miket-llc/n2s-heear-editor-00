@@ -1,24 +1,46 @@
-import { useParams } from "react-router-dom";
-import { useEffect, useMemo } from "react";
+import { useParams, useLocation } from "react-router-dom";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useAppStore } from "../store/app-store";
 import { useOcDetail } from "../lib/hooks";
 import { ErrorBoundary } from "./ErrorBoundary";
 import { ResizeHandle } from "./ResizeHandle";
 import { TopBar } from "./TopBar";
 import { Navigator } from "./Navigator";
+import { ActivityBar } from "./ActivityBar";
+import { HealSidebar } from "./HealSidebar";
+import { HealMode } from "./HealMode";
+import { AmplifyNavigatorPanel } from "./AmplifyNavigatorPanel";
+import { AmplifyDocPlaceholder } from "./AmplifyDocPlaceholder";
 import { ValueStreamDoc } from "./ValueStreamDoc";
 import { BusinessCapabilityDoc } from "./BusinessCapabilityDoc";
 import { OcDoc } from "./OcDoc";
 import { BPDoc } from "./BPDoc";
 
+const ACTIVITY_BAR_WIDTH = 64;
+
 export function AppLayout() {
   const { id } = useParams<{ id: string }>();
+  const location = useLocation();
   const activeOcId = useAppStore((s) => s.activeOcId);
   const selectedNode = useAppStore((s) => s.selectedNode);
   const setActiveOcId = useAppStore((s) => s.setActiveOcId);
   const setSelectedNode = useAppStore((s) => s.setSelectedNode);
   const navigatorWidth = useAppStore((s) => s.navigatorWidth);
   const setNavigatorWidth = useAppStore((s) => s.setNavigatorWidth);
+  const activeMode = useAppStore((s) => s.activeMode);
+  const setActiveMode = useAppStore((s) => s.setActiveMode);
+
+  // Infer mode from URL on mount
+  const didInferMode = useRef(false);
+  useEffect(() => {
+    if (didInferMode.current) return;
+    didInferMode.current = true;
+    if (location.pathname === "/queue") {
+      setActiveMode("review");
+    } else if (location.pathname.startsWith("/oc/")) {
+      setActiveMode("explore");
+    }
+  }, [location.pathname, setActiveMode]);
 
   // URL param sync: /oc/:id sets the selected node to an OC
   useEffect(() => {
@@ -41,7 +63,14 @@ export function AppLayout() {
     [navigatorWidth],
   );
 
+  const [healTab, setHealTab] = useState("orphans");
+  const [healScope, setHealScope] = useState<{ type: "all" | "vs" | "bc"; id?: string; title?: string }>({ type: "all" });
+
   const renderDocument = () => {
+    // Mode-specific views
+    if (activeMode === "heal") return <HealMode activeTab={healTab} scope={healScope} />;
+    if (activeMode === "amplify") return <AmplifyDocPlaceholder />;
+
     // If we have a selectedNode, render its document
     if (selectedNode) {
       switch (selectedNode.type) {
@@ -97,17 +126,26 @@ export function AppLayout() {
     );
   };
 
+  const showNavigator = activeMode === "explore" || activeMode === "review";
+
   return (
     <div className="app-shell">
       <a href="#main-content" className="skip-nav">Skip to main content</a>
-      <TopBar ocDetail={selectedNode?.type === "operational_capability" ? (ocDetail ?? null) : null} />
+      <TopBar />
       <div className="app-body" style={bodyStyle}>
+        <ActivityBar />
         <nav className="navigator-landmark" aria-label="Document navigation">
           <ErrorBoundary fallbackLabel="Navigator failed to load">
-            <Navigator activeOcId={ocId ?? null} />
+            {showNavigator ? (
+              <Navigator activeOcId={ocId ?? null} />
+            ) : activeMode === "heal" ? (
+              <HealSidebar onScopeChange={setHealScope} activeTab={healTab} onTabChange={setHealTab} />
+            ) : (
+              <AmplifyNavigatorPanel />
+            )}
           </ErrorBoundary>
         </nav>
-        <ResizeHandle onResize={setNavigatorWidth} />
+        <ResizeHandle onResize={setNavigatorWidth} offsetLeft={ACTIVITY_BAR_WIDTH} />
         <main id="main-content" className="editor-panel">
           <ErrorBoundary fallbackLabel="Document failed to load">
             {renderDocument()}

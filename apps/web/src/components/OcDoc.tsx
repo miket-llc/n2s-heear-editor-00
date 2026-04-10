@@ -18,13 +18,14 @@ function getOcStatus(summary: OcDetail["review_summary"]): {
   label: string;
   className: string;
 } {
+  // Map to the 4-state readiness model: DRAFT → IN REVIEW → REVIEWED → BLESSED
   if (summary.total === 0)
-    return { label: "PENDING REVIEW", className: "status-pending" };
+    return { label: "DRAFT", className: "readiness-badge-draft" };
   if (summary.confirmed === summary.total)
-    return { label: "COMPLETE", className: "status-complete" };
+    return { label: "REVIEWED", className: "readiness-badge-reviewed" };
   if (summary.confirmed > 0 || summary.flagged > 0)
-    return { label: "IN REVIEW", className: "status-in-review" };
-  return { label: "PENDING REVIEW", className: "status-pending" };
+    return { label: "IN REVIEW", className: "readiness-badge-in-review" };
+  return { label: "DRAFT", className: "readiness-badge-draft" };
 }
 
 function getBpState(reviews: BpWithReviews["reviews"]): string {
@@ -32,6 +33,99 @@ function getBpState(reviews: BpWithReviews["reviews"]): string {
   if (reviews.length > 0 && reviews.every((r) => r.state === "confirmed"))
     return "confirmed";
   return "unreviewed";
+}
+
+interface SectionInfo {
+  id: string;
+  letter: string;
+  label: string;
+  confirmed: number;
+  flagged: number;
+  total: number;
+}
+
+function scrollToSection(sectionId: string) {
+  const el = document.getElementById(`section-${sectionId}`);
+  if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+function SectionReviewBar({ detail }: { detail: OcDetail }) {
+  // Build all 11 sections (A-K)
+  let descConfirmed = 0, descFlagged = 0, descTotal = 0;
+  let wfConfirmed = 0, wfFlagged = 0, wfTotal = 0;
+  let ciConfirmed = 0, ciFlagged = 0, ciTotal = 0;
+  let drcConfirmed = 0, drcFlagged = 0, drcTotal = 0;
+  let notesConfirmed = 0, notesFlagged = 0, notesTotal = 0;
+
+  for (const bp of detail.business_processes) {
+    for (const r of bp.reviews) {
+      const field = r.field_name;
+      if (field === "description") {
+        descTotal++; if (r.state === "confirmed") descConfirmed++; if (r.state === "flagged") descFlagged++;
+      } else if (field === "workflow_steps") {
+        wfTotal++; if (r.state === "confirmed") wfConfirmed++; if (r.state === "flagged") wfFlagged++;
+      } else if (field === "notes") {
+        notesTotal++; if (r.state === "confirmed") notesConfirmed++; if (r.state === "flagged") notesFlagged++;
+      }
+    }
+    ciTotal += bp.ci_count;
+    drcTotal += bp.drc_count;
+  }
+
+  // Approximate CI/DRC review counts from the aggregate
+  const fieldReviewedConfirmed = descConfirmed + wfConfirmed + notesConfirmed;
+  const fieldReviewedFlagged = descFlagged + wfFlagged + notesFlagged;
+  const remainingConfirmed = Math.max(0, detail.review_summary.confirmed - fieldReviewedConfirmed);
+  const remainingFlagged = Math.max(0, detail.review_summary.flagged - fieldReviewedFlagged);
+  const ciRatio = ciTotal > 0 && (ciTotal + drcTotal) > 0 ? ciTotal / (ciTotal + drcTotal) : 0.5;
+  ciConfirmed = Math.round(remainingConfirmed * ciRatio);
+  ciFlagged = Math.round(remainingFlagged * ciRatio);
+  drcConfirmed = remainingConfirmed - ciConfirmed;
+  drcFlagged = remainingFlagged - ciFlagged;
+
+  const sections: SectionInfo[] = [
+    { id: "oc-desc", letter: "A", label: "OC Description", confirmed: 0, flagged: 0, total: detail.description ? 1 : 0 },
+    { id: "bp-desc", letter: "B", label: "BP Descriptions", confirmed: descConfirmed, flagged: descFlagged, total: descTotal },
+    { id: "bp-wf", letter: "C", label: "Workflow Steps", confirmed: wfConfirmed, flagged: wfFlagged, total: wfTotal },
+    { id: "bp-ci", letter: "D", label: "Configuration Items", confirmed: ciConfirmed, flagged: ciFlagged, total: ciTotal },
+    { id: "bp-drc", letter: "E", label: "DRC Checkpoints", confirmed: drcConfirmed, flagged: drcFlagged, total: drcTotal },
+    { id: "bp-notes", letter: "F", label: "BP Notes", confirmed: notesConfirmed, flagged: notesFlagged, total: notesTotal },
+    { id: "lineage", letter: "G", label: "Capability Lineage", confirmed: detail.heear_v2_name ? 1 : 0, flagged: 0, total: 1 },
+    { id: "so", letter: "H", label: "Screens & Objects", confirmed: 0, flagged: 0, total: detail.child_counts.screens_objects },
+    { id: "ip", letter: "I", label: "Integration Points", confirmed: 0, flagged: 0, total: detail.child_counts.integration_points },
+    { id: "test-cases", letter: "J", label: "Test Cases", confirmed: 0, flagged: 0, total: 0 },
+    { id: "docs", letter: "K", label: "Documentation", confirmed: 0, flagged: 0, total: 0 },
+  ];
+
+  return (
+    <div className="section-review-bar" role="region" aria-label="Section review progress">
+      <div className="section-segments">
+        {sections.map((sec) => {
+          let segClass = "seg-empty";
+          if (sec.total > 0) {
+            segClass = "seg-untouched";
+            if (sec.flagged > 0) segClass = "seg-flagged";
+            else if (sec.confirmed === sec.total) segClass = "seg-complete";
+            else if (sec.confirmed > 0) segClass = "seg-partial";
+          }
+
+          return (
+            <div
+              key={sec.id}
+              className={`section-segment ${segClass}`}
+              role="button"
+              tabIndex={0}
+              title={`Section ${sec.letter}: ${sec.label} — ${String(sec.confirmed)} of ${String(sec.total)} reviewed${sec.flagged > 0 ? `, ${String(sec.flagged)} flagged` : ""}`}
+              onClick={() => scrollToSection(sec.id)}
+              onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); scrollToSection(sec.id); } }}
+            >
+              <span className="section-segment-label">{sec.letter}</span>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
 }
 
 export function OcDoc({ detail }: { detail: OcDetail }) {
@@ -99,72 +193,7 @@ export function OcDoc({ detail }: { detail: OcDetail }) {
 
   return (
     <div className="document">
-      {/* Header */}
-      <div className="doc-header">
-        <span className="tree-badge badge-oc">OC</span>
-        {detail.external_id && <span className="doc-id">{detail.external_id}</span>}
-        <span className={`oc-status ${status.className}`}>{status.label}</span>
-        <div className="doc-header-actions">
-          <button
-            type="button"
-            className="state-btn"
-            onClick={() => {
-              void (async () => {
-                const res = await fetch("/api/export", {
-                  method: "POST",
-                  headers: { "Content-Type": "application/json" },
-                  body: JSON.stringify({
-                    scope: { type: "operational_capability", id: detail.id },
-                    region: "all",
-                  }),
-                });
-                if (!res.ok) return;
-                const blob = await res.blob();
-                const url = URL.createObjectURL(blob);
-                const a = document.createElement("a");
-                a.href = url;
-                a.download = `heear_export_oc_${detail.external_id ?? detail.id}.xlsx`;
-                a.click();
-                URL.revokeObjectURL(url);
-              })();
-            }}
-          >
-            Export OC
-          </button>
-        </div>
-      </div>
-
-      {/* Title */}
-      {editingTitle ? (
-        <input
-          ref={titleInputRef}
-          className="oc-title-input"
-          title="Edit OC title"
-          value={titleValue}
-          onChange={(e) => setTitleValue(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") handleSaveTitle();
-            if (e.key === "Escape") {
-              setEditingTitle(false);
-              setTitleValue(localTitle);
-            }
-          }}
-          onBlur={handleSaveTitle}
-        />
-      ) : (
-        <h1
-          className="doc-title doc-title-editable"
-          onClick={() => setEditingTitle(true)}
-          role="button"
-          tabIndex={0}
-          aria-label={`Edit title: ${localTitle}`}
-          onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setEditingTitle(true); } }}
-        >
-          {localTitle}
-        </h1>
-      )}
-
-      {/* Breadcrumb */}
+      {/* Breadcrumb — contextual "you are here" above everything */}
       <div className="doc-breadcrumb-row">
         <button
           type="button"
@@ -189,8 +218,72 @@ export function OcDoc({ detail }: { detail: OcDetail }) {
         </button>
       </div>
 
+      {/* Header: dominant readiness state badge + slug */}
+      <div className="doc-header-dominant">
+        <span className={`oc-readiness-badge ${status.className}`}>{status.label}</span>
+        {detail.external_id && <span className="doc-id">{detail.external_id}</span>}
+      </div>
+
+      {/* Title + export action */}
+      <div className="doc-title-row">
+        {editingTitle ? (
+          <input
+            ref={titleInputRef}
+            className="oc-title-input"
+            title="Edit OC title"
+            value={titleValue}
+            onChange={(e) => setTitleValue(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") handleSaveTitle();
+              if (e.key === "Escape") {
+                setEditingTitle(false);
+                setTitleValue(localTitle);
+              }
+            }}
+            onBlur={handleSaveTitle}
+          />
+        ) : (
+          <h1
+            className="doc-title doc-title-editable"
+            onClick={() => setEditingTitle(true)}
+            role="button"
+            tabIndex={0}
+            aria-label={`Edit title: ${localTitle}`}
+            onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setEditingTitle(true); } }}
+          >
+            {localTitle}
+          </h1>
+        )}
+        <button
+          type="button"
+          className="state-btn doc-export-btn"
+          onClick={() => {
+            void (async () => {
+              const res = await fetch("/api/export", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  scope: { type: "operational_capability", id: detail.id },
+                  region: "all",
+                }),
+              });
+              if (!res.ok) return;
+              const blob = await res.blob();
+              const url = URL.createObjectURL(blob);
+              const a = document.createElement("a");
+              a.href = url;
+              a.download = `heear_export_oc_${detail.external_id ?? detail.id}.xlsx`;
+              a.click();
+              URL.revokeObjectURL(url);
+            })();
+          }}
+        >
+          Export OC
+        </button>
+      </div>
+
       {/* Lineage */}
-      <div className="lineage">
+      <div id="section-lineage" className="lineage">
         <div className="lineage-title">CAPABILITY LINEAGE</div>
         <div className="lineage-grid">
           <LineageField
@@ -243,28 +336,18 @@ export function OcDoc({ detail }: { detail: OcDetail }) {
         </div>
       </div>
 
-      <div className="oc-review-summary" role="region" aria-label="Review progress">
-        <div className="review-bar" role="img" aria-label={`${String(rs.confirmed)} confirmed, ${String(rs.flagged)} flagged, ${String(rs.unreviewed)} unreviewed out of ${String(rs.total)} total`}>
-          {rs.total > 0 && (
-            <>
-              <div className="review-bar-seg seg-confirmed" style={{ width: `${String(Math.round((rs.confirmed / rs.total) * 100))}%` }} />
-              <div className="review-bar-seg seg-flagged" style={{ width: `${String(Math.round((rs.flagged / rs.total) * 100))}%` }} />
-              <div className="review-bar-seg seg-unreviewed" style={{ width: `${String(Math.round((rs.unreviewed / rs.total) * 100))}%` }} />
-            </>
-          )}
-        </div>
-        <div className="review-legend">
-          <span className="legend-item"><span className="legend-dot confirmed" aria-hidden="true" /> {rs.confirmed} confirmed</span>
-          <span className="legend-item"><span className="legend-dot flagged" aria-hidden="true" /> {rs.flagged} flagged</span>
-          <span className="legend-item"><span className="legend-dot unreviewed" aria-hidden="true" /> {rs.unreviewed} unreviewed</span>
-        </div>
+      <SectionReviewBar detail={detail} />
+      <div className="review-legend-secondary">
+        <span className="legend-item"><span className="legend-dot confirmed" aria-hidden="true" /> {rs.confirmed} confirmed</span>
+        <span className="legend-item"><span className="legend-dot flagged" aria-hidden="true" /> {rs.flagged} flagged</span>
+        <span className="legend-item"><span className="legend-dot unreviewed" aria-hidden="true" /> {rs.unreviewed} unreviewed</span>
       </div>
 
       {/* Document body */}
 
       {/* OC Description */}
       {detail.description && (
-        <div className="doc-section">
+        <div id="section-oc-desc" className="doc-section">
           <ContentBlock
             entityType="operational_capability"
             entityId={detail.id}
@@ -277,7 +360,7 @@ export function OcDoc({ detail }: { detail: OcDetail }) {
       )}
 
       {/* Business Processes */}
-      <div className="doc-section">
+      <div id="section-bp-desc" className="doc-section">
         <div className="doc-section-header">
           <span className="doc-section-label">BUSINESS PROCESSES</span>
           <span className="doc-section-count">{detail.business_processes.length}</span>
@@ -388,7 +471,7 @@ export function OcDoc({ detail }: { detail: OcDetail }) {
       <ReferencesSection entityType="operational_capability" entityId={detail.id} />
 
       {/* Bottom tabs: Region, Documentation, Stories, Diagrams */}
-      <div className="doc-bottom-tabs">
+      <div id="section-docs" className="doc-bottom-tabs">
         <div className="doc-bottom-tab-bar">
           {(["region", "docs", "stories", "diagrams"] as const).map((tab) => (
             <button
