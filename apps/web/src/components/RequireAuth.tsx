@@ -2,6 +2,7 @@ import { Navigate, Outlet, useLocation } from "react-router-dom";
 import { useCurrentUser } from "../lib/hooks";
 import { UnauthorizedError } from "../lib/api";
 import { AppShell } from "./AppShell";
+import { ImpersonationBanner } from "./ImpersonationBanner";
 
 /**
  * Layout route that gates every authenticated route in App.tsx.
@@ -46,5 +47,14 @@ export function RequireAuth() {
     return <AppShell />;
   }
 
-  return <Outlet />;
+  // Banner no-ops when user.impersonated_by is null, so unimpersonated
+  // users render the Outlet alone. When impersonating, the banner mounts
+  // + adds `html.impersonating`, which globals.css uses to push every
+  // top-level .app-shell / .auth-shell layout down by the banner height.
+  return (
+    <>
+      <ImpersonationBanner />
+      <Outlet />
+    </>
+  );
 }

@@ -2,6 +2,8 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { apiFetch, UnauthorizedError } from "./api";
 import type {
+  ImpersonateExitResponse,
+  ImpersonateTargetsResponse,
   LoginResponse,
   LogoutResponse,
   MeResponse,
@@ -80,6 +82,65 @@ export function useLogout() {
     onSuccess: () => {
       queryClient.clear();
       navigate("/login", { replace: true });
+    },
+  });
+}
+
+/**
+ * Admin-only list of reviewers an admin may impersonate. The backend
+ * enforces the admin role gate AND the reviewer whitelist; this hook is
+ * only mounted when we render the picker modal, so it will fire for
+ * admins only in practice.
+ */
+export function useImpersonateTargets() {
+  return useQuery<ImpersonateTargetsResponse>({
+    queryKey: ["auth", "impersonate-targets"],
+    queryFn: () => apiFetch("/auth/impersonate-targets"),
+    retry: false,
+    staleTime: 60 * 1000,
+  });
+}
+
+/**
+ * POST /api/auth/impersonate. On success the server flips the session to
+ * the reviewer's identity; we clear the cache and prime /auth/me with the
+ * new MeResponse so the banner + UI reflect the swap immediately.
+ *
+ * Note: does NOT navigate. Impersonation is meant to let the admin see
+ * what the reviewer sees on the current page — forcing a route change
+ * would defeat the point.
+ */
+export function useImpersonate() {
+  const queryClient = useQueryClient();
+  return useMutation<MeResponse, Error, { user_id: string }>({
+    mutationFn: (params) =>
+      apiFetch("/auth/impersonate", {
+        method: "POST",
+        body: JSON.stringify(params),
+      }),
+    onSuccess: (data) => {
+      queryClient.clear();
+      queryClient.setQueryData<MeResponse>(["auth", "me"], data);
+    },
+  });
+}
+
+/**
+ * POST /api/auth/impersonate/exit. Drops the impersonation marker and
+ * restores the admin's identity. Cache is cleared so the admin sees fresh
+ * data for every page (the reviewer's data was per-user state that must
+ * not leak across the identity boundary).
+ */
+export function useExitImpersonation() {
+  const queryClient = useQueryClient();
+  return useMutation<ImpersonateExitResponse, Error>({
+    mutationFn: () =>
+      apiFetch("/auth/impersonate/exit", { method: "POST" }),
+    onSuccess: () => {
+      queryClient.clear();
+      // No setQueryData prime — /auth/me will refetch as soon as any
+      // component that uses it mounts (the banner will unmount, everyone
+      // else re-reads the fresh admin identity).
     },
   });
 }
