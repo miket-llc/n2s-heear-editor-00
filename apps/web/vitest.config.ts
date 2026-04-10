@@ -18,5 +18,11 @@ export default defineConfig({
     globals: true,
     setupFiles: ["./src/test-setup.ts"],
     css: false,
+    // R-04: tsconfig.json sets `composite: true`, so `tsc -b` emits
+    // compiled .test.js files into ./dist. Without this exclude, vitest
+    // discovers BOTH the source .test.tsx and the stale compiled .test.js
+    // counterpart, causing flakes whenever a test was edited after the
+    // last typecheck. Default vitest exclude already covers node_modules.
+    exclude: ["**/node_modules/**", "**/dist/**"],
   },
 });

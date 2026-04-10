@@ -13,6 +13,8 @@ import { ExportPage } from "./components/ExportPage";
 import { QualityPage } from "./components/QualityPage";
 import { LoginPage } from "./components/LoginPage";
 import { RequireAuth } from "./components/RequireAuth";
+import { RequireAdmin } from "./components/RequireAdmin";
+import { AssignmentsPage } from "./components/AssignmentsPage";
 
 export function App() {
   const queryClient = useQueryClient();
@@ -46,6 +48,18 @@ export function App() {
         <Route path="/export" element={<ExportPage />} />
         <Route path="/quality" element={<QualityPage />} />
         <Route path="/settings" element={<AppLayout />} />
+
+        {/* R-04 — Admin subtree. RequireAdmin renders an inline panel
+            (not a redirect) when the current user is impersonating or
+            lacks the admin role, so the URL is preserved across an
+            impersonation round-trip. The /admin/* namespace is reserved
+            for Phase 4 user management and the audit log viewer. */}
+        <Route element={<RequireAdmin />}>
+          <Route
+            path="/admin/assignments"
+            element={<AssignmentsPage />}
+          />
+        </Route>
       </Route>
     </Routes>
   );

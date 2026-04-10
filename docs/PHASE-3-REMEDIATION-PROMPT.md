@@ -398,7 +398,7 @@ A single demoable milestone when R-01..R-10 land:
    (unchanged from today).
 6. Switch to Heal mode. See Pulse at the top and the Orphans workspace
    below. No Gaps tab. No Imports tab.
-7. Log in as the admin. Go to `/assignments`. Reassign an OC from
+7. Log in as the admin. Go to `/admin/assignments`. Reassign an OC from
    Reviewer A to Reviewer B. Log back in as Reviewer B and confirm the
    new assignment appears in the queue.
 
@@ -630,3 +630,106 @@ Carry-forward from R-02b that R-03 should NOT touch:
   `requireRole` check before the impersonation guard, stop and ask.
 - Do not add an `impersonation_log` table. The audit log already
   captures impersonation enter/exit (R-02). One audit trail is enough.
+
+### 2026-04-10 — R-04 closed (Completion Control Tower)
+
+**R-04 landed.** Admin-only `/admin/assignments` page composed of seven
+new web files plus one route wire-up in `App.tsx`. The PM-approved
+discovery report's four success-criteria commitments all shipped:
+
+1. **Program visibility** — `PulseHeader` derives "OCs at SME bar"
+   client-side from `useQualityHealth()` (≥3 BPs ∧ avg ≥10 CIs ∧ avg ≥5
+   DRCs ∧ 0 flags ∧ has_lineage), per-status assignment counts, and a
+   "completed this week" scalar from `completed_at` ≥ 7 days ago. No
+   new endpoints. Three KPI cards mirroring `MetricCard` from
+   `QualityPage.tsx` for visual consistency.
+2. **Routing intelligence (capacity + shape)** — `BulkAssignModal` shows
+   the target scope's OC count + aggregate density (sum BPs, mean CI/BP,
+   mean DRC/BP, total flag_count) and the reviewer-side panel shows each
+   reviewer's current open load + completion rate side-by-side, sorted
+   lightest-loaded first. Specialty match deferred — no signal in the
+   data, will revisit when production reviewer history is dense.
+3. **Trust in mutations** — Inline trash + 10-second `UndoToast`. Status
+   distinguishes "Removed" from "Removed (had progress)" so the admin
+   sees the stakes. Undo state machine: DELETE → POST recreate → (if old
+   status was not `not_started`) PUT to restore status. Timestamp drift
+   bounded by the 10s window; `audit_log` preserves the truth.
+4. **Acting-as-reviewer respect** — New `<RequireAdmin>` layout route
+   sibling to `<RequireAuth>`. When impersonating, renders an inline
+   panel with the reviewer's display name and a one-click "Exit
+   impersonation" CTA. URL is preserved across the round-trip. Same
+   gate for any future `/admin/*` page.
+
+**What didn't ship (deliberate, deferred):**
+- Critical-path flagging (criterion 3) — no Playbook downstream signal.
+  PM owns sourcing for Wave 5.
+- Product-badge per-OC mix in the bulk-assign scope preview — would
+  require extending `getFullTree()` or a new endpoint. Backlogged.
+
+**R-10 demo script step 7 updated** in this prompt to reference the new
+URL `/admin/assignments` (was `/assignments`). The `/admin/*` namespace
+reservation lets Phase 4 add user management and the audit log viewer
+behind the same `<RequireAdmin>` gate without a rename.
+
+**Two pre-existing tooling issues fixed in passing — please review:**
+
+1. **`make test` was broken across the board.** Root `npm test` ran
+   `vitest run --passWithNoTests` from the root, which uses vitest 2.x
+   with no config and no jsdom env, so every web test failed with
+   `document is not defined` and api tests failed mid-collection. Both
+   workspaces have their own vitest configs (apps/web on 4.x with jsdom,
+   apps/api on 2.x with explicit env). Fixed by changing the root
+   `test` script to `npm test -w apps/api && npm test -w apps/web` so
+   each workspace runs against its own config. `make test` now runs
+   all 124 tests (114 api + 10 web) green. `dfeec4b` (the recent
+   jest-dom matcher restoration commit) clearly intended this — the
+   delegate was just never wired.
+2. **`apps/web/vitest.config.ts` had no `dist/**` exclude.** With
+   `composite: true` in `apps/web/tsconfig.json`, every `tsc -b` run
+   emits compiled `.test.js` files into `apps/web/dist/`. Vitest's
+   default discovery picks up both the source `.test.tsx` and the stale
+   compiled counterpart, which causes flake whenever a test was edited
+   after the last typecheck. Added `exclude: ["**/node_modules/**",
+   "**/dist/**"]`. Two-line config change; affects nothing else.
+
+These were both pre-existing — R-04 just couldn't ship without them
+because the plan committed to "make test green." Surfacing here so PM
+can decide whether to fold them into R-04 or ask for a separate
+infra-fix PR.
+
+**Numbers:**
+- 7 new web files (RequireAdmin, AssignmentsPage, PulseHeader,
+  AssignmentsToolbar, AssignmentsTable, BulkAssignModal, UndoToast)
+  + 1 test file (AssignmentsPage.test.tsx).
+- 5 new hooks in `lib/hooks.ts` (useAssignments, useCreateAssignment,
+  useBulkCreateAssignments, useUpdateAssignmentStatus,
+  useDeleteAssignment), all consuming the frozen R-03 contract via
+  `apiFetch` and `@heear/shared` types. Zero changes to backend or
+  shared schemas.
+- `App.tsx`: one nested route block (5 lines) wiring `<RequireAdmin>`
+  → `<AssignmentsPage>`.
+- `UserMenu.tsx`: admin-only **Assignments** menu item (hidden while
+  impersonating, same belt-and-braces gate as the existing
+  Impersonate item).
+- `globals.css`: new R-04 section (~600 lines) for admin gate panel,
+  Pulse header, toolbar, table, bulk-assign modal, undo toast.
+  Mirrors the existing `.impersonate-modal-*`, `.health-card`, and
+  `.quality-table` visual primitives.
+- 124 tests passing (114 api + 10 web). Zero new lint errors. Typecheck
+  clean. The 65 pre-existing `no-non-null-assertion` errors are
+  unchanged and remain R-09b's responsibility.
+
+**Carry-forwards for R-05..R-10:**
+- The `<RequireAdmin>` panel gracefully handles impersonation. When R-05
+  rebuilds the review workspace, do NOT add a parallel admin gate to it
+  — Review mode is reviewer-facing. Admin-only routes use the new
+  `/admin/*` subtree.
+- The 5 assignment hooks invalidate `["assignments"]`, `["review",
+  "queue"]`, and `["quality"]` on every mutation. R-05's review queue
+  will already see fresh data when an admin reroutes an OC.
+- `useFullTree()` is loaded on the admin page for the bulk-assign scope
+  picker. R-05's review workspace does NOT need to load it (the assigned
+  queue is the only navigation surface). Don't accidentally hoist it.
+- The undo-toast pattern is scoped to `AssignmentsPage` only (page-level
+  state, no global store). If a future page needs a similar affordance,
+  generalize to a context provider then. Don't pre-extract.

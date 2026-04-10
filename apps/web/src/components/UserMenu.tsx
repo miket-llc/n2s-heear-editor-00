@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { useCurrentUser, useLogout } from "../lib/hooks";
 import { ImpersonatePickerModal } from "./ImpersonatePickerModal";
 
@@ -16,6 +17,7 @@ import { ImpersonatePickerModal } from "./ImpersonatePickerModal";
 export function UserMenu() {
   const { data: user } = useCurrentUser();
   const logout = useLogout();
+  const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
   const popoverRef = useRef<HTMLDivElement>(null);
@@ -92,17 +94,31 @@ export function UserMenu() {
             </div>
           </div>
           {canImpersonate && (
-            <button
-              type="button"
-              role="menuitem"
-              className="user-menu-item"
-              onClick={() => {
-                setOpen(false);
-                setPickerOpen(true);
-              }}
-            >
-              Impersonate reviewer…
-            </button>
+            <>
+              <button
+                type="button"
+                role="menuitem"
+                className="user-menu-item"
+                onClick={() => {
+                  setOpen(false);
+                  navigate("/admin/assignments");
+                }}
+                data-testid="user-menu-assignments"
+              >
+                Assignments
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                className="user-menu-item"
+                onClick={() => {
+                  setOpen(false);
+                  setPickerOpen(true);
+                }}
+              >
+                Impersonate reviewer…
+              </button>
+            </>
           )}
           <button
             type="button"

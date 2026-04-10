@@ -1,12 +1,20 @@
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import {
+  useQuery,
+  useMutation,
+  useQueryClient,
+  type QueryKey,
+} from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { apiFetch, UnauthorizedError } from "./api";
 import type {
+  AssignmentStatus,
+  BulkCreateAssignmentResponse,
   ImpersonateExitResponse,
   ImpersonateTargetsResponse,
   LoginResponse,
   LogoutResponse,
   MeResponse,
+  ReviewAssignment,
   UserListResponse,
 } from "@heear/shared";
 
@@ -1184,5 +1192,142 @@ export function useImportLog() {
   return useQuery<ImportLogEntry[]>({
     queryKey: ["heal", "import-log"],
     queryFn: () => apiFetch("/heal/import-log"),
+  });
+}
+
+// --- R-04: Review assignments (admin Completion Control Tower) ---
+//
+// All five hooks consume the R-03 contract under `/api/assignments` and the
+// frozen Zod types from @heear/shared. No new API endpoints, no new schemas.
+// Mutations invalidate ["assignments"] (page rows), ["review", "queue"]
+// (the affected reviewer's queue) and ["quality"] (Pulse header inputs).
+
+interface AssignmentListResponse {
+  assignments: ReviewAssignment[];
+}
+
+interface SingleAssignmentResponse {
+  assignment: ReviewAssignment;
+}
+
+export interface AssignmentsFilter {
+  reviewerId?: string;
+  status?: AssignmentStatus;
+}
+
+export function useAssignments(filter?: AssignmentsFilter) {
+  const params = new URLSearchParams();
+  if (filter?.reviewerId) params.set("reviewer_id", filter.reviewerId);
+  if (filter?.status) params.set("status", filter.status);
+  const qs = params.toString();
+  return useQuery<AssignmentListResponse>({
+    queryKey: ["assignments", filter?.reviewerId ?? null, filter?.status ?? null],
+    queryFn: () => apiFetch(`/assignments${qs ? `?${qs}` : ""}`),
+  });
+}
+
+/**
+ * Idempotent on (oc_id, reviewer_id). Server returns the existing row on
+ * conflict, never 409 — undo flows reuse this hook to recreate a deleted
+ * assignment without tracking conflicts client-side.
+ */
+export function useCreateAssignment() {
+  const queryClient = useQueryClient();
+  return useMutation<
+    SingleAssignmentResponse,
+    Error,
+    { oc_id: string; reviewer_id: string }
+  >({
+    mutationFn: (params) =>
+      apiFetch("/assignments", {
+        method: "POST",
+        body: JSON.stringify(params),
+      }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["assignments"] });
+      void queryClient.invalidateQueries({ queryKey: ["review", "queue"] });
+      void queryClient.invalidateQueries({ queryKey: ["quality"] });
+    },
+  });
+}
+
+export function useBulkCreateAssignments() {
+  const queryClient = useQueryClient();
+  return useMutation<
+    BulkCreateAssignmentResponse,
+    Error,
+    { reviewer_id: string; scope: { vs_id?: string; bc_id?: string } }
+  >({
+    mutationFn: (params) =>
+      apiFetch("/assignments/bulk", {
+        method: "POST",
+        body: JSON.stringify(params),
+      }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["assignments"] });
+      void queryClient.invalidateQueries({ queryKey: ["review", "queue"] });
+      void queryClient.invalidateQueries({ queryKey: ["quality"] });
+    },
+  });
+}
+
+/**
+ * Optimistic status edit. The dropdown commits visually before the PUT
+ * resolves so rapid-fire routing feels instant; on error every assignments
+ * cache entry is rolled back to its pre-mutation snapshot.
+ */
+export function useUpdateAssignmentStatus() {
+  const queryClient = useQueryClient();
+  return useMutation<
+    SingleAssignmentResponse,
+    Error,
+    { id: string; status: AssignmentStatus },
+    { snapshots: [QueryKey, AssignmentListResponse | undefined][] }
+  >({
+    mutationFn: ({ id, status }) =>
+      apiFetch(`/assignments/${id}`, {
+        method: "PUT",
+        body: JSON.stringify({ status }),
+      }),
+    onMutate: async ({ id, status }) => {
+      await queryClient.cancelQueries({ queryKey: ["assignments"] });
+      const snapshots = queryClient.getQueriesData<AssignmentListResponse>({
+        queryKey: ["assignments"],
+      });
+      for (const [key, data] of snapshots) {
+        if (!data) continue;
+        queryClient.setQueryData<AssignmentListResponse>(key, {
+          ...data,
+          assignments: data.assignments.map((a) =>
+            a.id === id ? { ...a, status } : a,
+          ),
+        });
+      }
+      return { snapshots };
+    },
+    onError: (_err, _vars, context) => {
+      if (!context) return;
+      for (const [key, data] of context.snapshots) {
+        queryClient.setQueryData(key, data);
+      }
+    },
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: ["assignments"] });
+      void queryClient.invalidateQueries({ queryKey: ["review", "queue"] });
+      void queryClient.invalidateQueries({ queryKey: ["quality"] });
+    },
+  });
+}
+
+export function useDeleteAssignment() {
+  const queryClient = useQueryClient();
+  return useMutation<{ ok: true }, Error, { id: string }>({
+    mutationFn: ({ id }) =>
+      apiFetch(`/assignments/${id}`, { method: "DELETE" }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["assignments"] });
+      void queryClient.invalidateQueries({ queryKey: ["review", "queue"] });
+      void queryClient.invalidateQueries({ queryKey: ["quality"] });
+    },
   });
 }
