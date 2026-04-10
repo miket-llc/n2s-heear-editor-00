@@ -114,6 +114,7 @@ export function ReferencesSection({ entityType, entityId }: Props) {
           <input
             className="ref-form-input"
             placeholder="Title *"
+            aria-label="Reference title"
             value={formTitle}
             onChange={(e) => setFormTitle(e.target.value)}
             autoFocus
@@ -121,12 +122,14 @@ export function ReferencesSection({ entityType, entityId }: Props) {
           <input
             className="ref-form-input"
             placeholder="URL (optional)"
+            aria-label="Reference URL"
             value={formUrl}
             onChange={(e) => setFormUrl(e.target.value)}
           />
           <select
             className="ref-form-select"
             value={formSource}
+            aria-label="Reference source type"
             onChange={(e) => setFormSource(e.target.value)}
           >
             {SOURCE_TYPES.map((t) => (
@@ -136,6 +139,7 @@ export function ReferencesSection({ entityType, entityId }: Props) {
           <input
             className="ref-form-input"
             placeholder="Description (optional)"
+            aria-label="Reference description"
             value={formDesc}
             onChange={(e) => setFormDesc(e.target.value)}
           />

@@ -136,6 +136,7 @@ export function OcEditor({ detail }: { detail: OcDetail }) {
             ref={titleInputRef}
             className="oc-title-input"
             title="Edit OC title"
+            aria-label="Edit OC title"
             value={titleValue}
             onChange={(e) => setTitleValue(e.target.value)}
             onKeyDown={(e) => {
@@ -148,15 +149,14 @@ export function OcEditor({ detail }: { detail: OcDetail }) {
             onBlur={handleSaveTitle}
           />
         ) : (
-          <h1
+          <button
+            type="button"
             className="oc-title oc-title-editable"
+            aria-label={`Edit title: ${localTitle}`}
             onClick={() => setEditingTitle(true)}
-            role="button"
-            tabIndex={0}
-            onKeyDown={(e) => { if (e.key === "Enter") setEditingTitle(true); }}
           >
             {localTitle}
-          </h1>
+          </button>
         )}
 
         {/* Review progress bar */}
@@ -258,12 +258,17 @@ export function OcEditor({ detail }: { detail: OcDetail }) {
       </div>
 
       {/* Tabs */}
-      <div className="editor-tabs">
+      <div className="editor-tabs" role="tablist" aria-label="Operational capability sections">
         {tabs.map((tab) => (
           <button
             type="button"
             key={tab.key}
             className={`tab${activeTab === tab.key ? " active" : ""}`}
+            id={`oc-editor-tab-${tab.key}`}
+            role="tab"
+            aria-selected={activeTab === tab.key}
+            aria-controls={`oc-editor-panel-${tab.key}`}
+            tabIndex={activeTab === tab.key ? 0 : -1}
             onClick={() => setActiveTab(tab.key)}
           >
             <span className={`tab-state ${tab.state}`} />
@@ -276,7 +281,12 @@ export function OcEditor({ detail }: { detail: OcDetail }) {
       </div>
 
       {/* Tab content */}
-      <div className="tab-content">
+      <div
+        className="tab-content"
+        id={`oc-editor-panel-${activeTab}`}
+        role="tabpanel"
+        aria-labelledby={`oc-editor-tab-${activeTab}`}
+      >
         {activeTab === "description" && (
           <DescriptionTab detail={detail} />
         )}

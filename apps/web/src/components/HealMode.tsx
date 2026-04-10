@@ -31,7 +31,12 @@ export function HealMode({ activeTab = "orphans", scope: _scope }: Props) {
       </div>
 
       {/* Tab content */}
-      <div className="heal-tab-content">
+      <div
+        className="heal-tab-content"
+        id={`heal-sidebar-panel-${activeTab}`}
+        role="tabpanel"
+        aria-labelledby={`heal-sidebar-tab-${activeTab}`}
+      >
         {activeTab === "orphans" && <OrphanWorkspace />}
         {activeTab === "gaps" && <GapHeatmap />}
         {activeTab === "imports" && <ImportLogView />}

@@ -110,17 +110,16 @@ function SectionReviewBar({ detail }: { detail: OcDetail }) {
           }
 
           return (
-            <div
+            <button
               key={sec.id}
+              type="button"
               className={`section-segment ${segClass}`}
-              role="button"
-              tabIndex={0}
+              aria-label={`Section ${sec.letter}: ${sec.label}. ${String(sec.confirmed)} of ${String(sec.total)} reviewed${sec.flagged > 0 ? `, ${String(sec.flagged)} flagged` : ""}`}
               title={`Section ${sec.letter}: ${sec.label} — ${String(sec.confirmed)} of ${String(sec.total)} reviewed${sec.flagged > 0 ? `, ${String(sec.flagged)} flagged` : ""}`}
               onClick={() => scrollToSection(sec.id)}
-              onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); scrollToSection(sec.id); } }}
             >
               <span className="section-segment-label">{sec.letter}</span>
-            </div>
+            </button>
           );
         })}
       </div>
@@ -231,6 +230,7 @@ export function OcDoc({ detail }: { detail: OcDetail }) {
             ref={titleInputRef}
             className="oc-title-input"
             title="Edit OC title"
+            aria-label="Edit OC title"
             value={titleValue}
             onChange={(e) => setTitleValue(e.target.value)}
             onKeyDown={(e) => {
@@ -243,16 +243,14 @@ export function OcDoc({ detail }: { detail: OcDetail }) {
             onBlur={handleSaveTitle}
           />
         ) : (
-          <h1
+          <button
+            type="button"
             className="doc-title doc-title-editable"
-            onClick={() => setEditingTitle(true)}
-            role="button"
-            tabIndex={0}
             aria-label={`Edit title: ${localTitle}`}
-            onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setEditingTitle(true); } }}
+            onClick={() => setEditingTitle(true)}
           >
             {localTitle}
-          </h1>
+          </button>
         )}
         <button
           type="button"

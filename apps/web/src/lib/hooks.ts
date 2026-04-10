@@ -256,11 +256,15 @@ export interface ReviewQueue {
   complete: OCSummary[];
 }
 
-export function useReviewQueue(userId: string | null) {
+export function useReviewQueue() {
+  // R-03: server reads request.user.id; the user id is part of the cache
+  // key only so logout/login (which clears the whole cache) can't leak a
+  // previous user's queue into a new session.
+  const { data: user } = useCurrentUser();
   return useQuery<ReviewQueue>({
-    queryKey: ["review", "queue", userId],
-    queryFn: () => apiFetch(`/review/queue?user_id=${userId}`),
-    enabled: !!userId,
+    queryKey: ["review", "queue", user?.id],
+    queryFn: () => apiFetch(`/review/queue`),
+    enabled: !!user?.id,
   });
 }
 

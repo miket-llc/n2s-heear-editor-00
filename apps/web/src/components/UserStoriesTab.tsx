@@ -53,6 +53,7 @@ export function UserStoriesTab({ entityType, entityId }: Props) {
               type="text"
               className="stories-filter-input"
               placeholder="Filter by module..."
+              aria-label="Filter stories by module"
               value={moduleFilter}
               onChange={(e) => { setModuleFilter(e.target.value); setPage(0); }}
             />
@@ -60,6 +61,7 @@ export function UserStoriesTab({ entityType, entityId }: Props) {
               type="text"
               className="stories-filter-input"
               placeholder="Filter by triage..."
+              aria-label="Filter stories by triage action"
               value={triageFilter}
               onChange={(e) => { setTriageFilter(e.target.value); setPage(0); }}
             />

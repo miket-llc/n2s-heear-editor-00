@@ -98,10 +98,14 @@ export async function reviewRoutes(app: FastifyInstance): Promise<void> {
     return { review };
   });
 
-  // GET /api/review/queue?user_id= — reviewer queue grouped by urgency
-  app.get<{
-    Querystring: { user_id: string };
-  }>("/review/queue", async (request) => {
-    return getReviewQueue(request.query.user_id);
+  // GET /api/review/queue — reviewer queue grouped by urgency.
+  // Reads request.user.id (R-03 rewire). The legacy ?user_id= query
+  // parameter is gone — there is no caller in the web app that needs
+  // anyone-but-me, and an admin who wants another reviewer's queue uses
+  // impersonation (acting user becomes the reviewer).
+  app.get("/review/queue", async (request, reply) => {
+    const user = request.user;
+    if (!user) return reply.code(401).send({ error: "Authentication required" });
+    return getReviewQueue(user.id);
   });
 }

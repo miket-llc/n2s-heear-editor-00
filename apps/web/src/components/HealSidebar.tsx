@@ -70,14 +70,17 @@ export function HealSidebar({ onScopeChange, activeTab, onTabChange }: Props) {
       </div>
 
       {/* Tabs */}
-      <div className="heal-sidebar-tabs" role="tablist">
+      <div className="heal-sidebar-tabs" role="tablist" aria-label="Heal views">
         {TABS.map((tab) => (
           <button
             key={tab.id}
             type="button"
+            id={`heal-sidebar-tab-${tab.id}`}
             role="tab"
             className={`heal-sidebar-tab${activeTab === tab.id ? " active" : ""}`}
             aria-selected={activeTab === tab.id}
+            aria-controls={`heal-sidebar-panel-${tab.id}`}
+            tabIndex={activeTab === tab.id ? 0 : -1}
             onClick={() => onTabChange(tab.id)}
           >
             {tab.label}

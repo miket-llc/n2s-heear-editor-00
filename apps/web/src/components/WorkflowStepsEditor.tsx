@@ -126,7 +126,12 @@ export function WorkflowStepsEditor({ entityType, entityId, steps: initialSteps,
     }
     const newSteps = [...steps];
     const [moved] = newSteps.splice(dragIdx, 1);
-    newSteps.splice(idx, 0, moved!);
+    if (!moved) {
+      setDragIdx(null);
+      setDragOverIdx(null);
+      return;
+    }
+    newSteps.splice(idx, 0, moved);
     setDragIdx(null);
     setDragOverIdx(null);
     saveSteps(newSteps);
@@ -168,22 +173,21 @@ export function WorkflowStepsEditor({ entityType, entityId, steps: initialSteps,
                 ref={inputRef}
                 className="step-edit-input"
                 title={`Edit step ${String(idx + 1)}`}
+                aria-label={`Edit step ${String(idx + 1)}`}
                 value={editValue}
                 onChange={(e) => setEditValue(e.target.value)}
                 onKeyDown={handleEditKeyDown}
                 onBlur={handleEditBlur}
               />
             ) : (
-              <span
+              <button
+                type="button"
                 className="step-text"
                 onClick={() => handleStartEdit(idx)}
-                role="button"
-                tabIndex={0}
                 aria-label={`Edit step ${String(idx + 1)}: ${step}`}
-                onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); handleStartEdit(idx); } }}
               >
                 {step}
-              </span>
+              </button>
             )}
           </li>
         ))}

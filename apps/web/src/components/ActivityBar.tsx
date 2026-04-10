@@ -30,14 +30,13 @@ export function ActivityBar() {
   };
 
   return (
-    <div className="activity-bar" role="tablist" aria-orientation="vertical" aria-label="Activity modes">
+    <nav className="activity-bar" aria-label="Activity modes">
       {MODES.map(({ mode, Icon, label, shortLabel }) => (
         <button
           key={mode}
           type="button"
-          role="tab"
           className="activity-bar-btn"
-          aria-selected={activeMode === mode}
+          aria-pressed={activeMode === mode}
           aria-label={label}
           onClick={() => handleClick(mode)}
         >
@@ -57,6 +56,6 @@ export function ActivityBar() {
           <span className="activity-bar-label">Settings</span>
         </button>
       )}
-    </div>
+    </nav>
   );
 }

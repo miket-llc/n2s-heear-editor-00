@@ -86,15 +86,20 @@ export function GapHeatmap() {
                   const colorClass = severityColor(count, max);
 
                   return (
-                    <td
-                      key={gt}
-                      className={`gap-heatmap-cell ${colorClass}`}
-                      onClick={() => count > 0 && cell && handleCellClick(cell)}
-                      role={count > 0 ? "button" : undefined}
-                      tabIndex={count > 0 ? 0 : undefined}
-                      title={count > 0 ? `${String(count)} entities — click to explore` : "No gaps"}
-                    >
-                      <span className="gap-cell-count">{count > 0 ? count : ""}</span>
+                    <td key={gt} className={`gap-heatmap-cell ${colorClass}`}>
+                      {count > 0 && cell ? (
+                        <button
+                          type="button"
+                          className="gap-heatmap-open"
+                          onClick={() => handleCellClick(cell)}
+                          title={`${String(count)} entities — click to explore`}
+                          aria-label={`Open ${String(count)} ${GAP_LABELS[gt] ?? gt} gaps for ${vs.title}`}
+                        >
+                          <span className="gap-cell-count">{count}</span>
+                        </button>
+                      ) : (
+                        <span className="gap-cell-count" aria-hidden="true" />
+                      )}
                       {count > 0 && (
                         <button
                           type="button"

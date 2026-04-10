@@ -57,14 +57,16 @@ function CoverageMap({ data }: { data: VsCoverage[] }) {
                 <span className="heatmap-vs-pct">{vs.completeness_pct}%</span>
               </td>
               {vs.business_capabilities.map((bc) => (
-                <td
-                  key={bc.id}
-                  className="heatmap-cell"
-                  style={{ backgroundColor: completenessColor(bc.completeness_pct) }}
-                  title={`${bc.title}\n${vs.title}\n${bc.confirmed_count}/${bc.total_count} confirmed\n${bc.flag_count} flagged\n${bc.completeness_pct}%`}
-                  onClick={() => handleCellClick(bc)}
-                >
-                  {bc.completeness_pct}%
+                <td key={bc.id} className="heatmap-cell" style={{ backgroundColor: completenessColor(bc.completeness_pct) }}>
+                  <button
+                    type="button"
+                    className="quality-heatmap-btn"
+                    title={`${bc.title}\n${vs.title}\n${bc.confirmed_count}/${bc.total_count} confirmed\n${bc.flag_count} flagged\n${bc.completeness_pct}%`}
+                    aria-label={`Open ${bc.title} in ${vs.title}. ${bc.completeness_pct}% complete, ${bc.flag_count} flagged.`}
+                    onClick={() => handleCellClick(bc)}
+                  >
+                    {bc.completeness_pct}%
+                  </button>
                 </td>
               ))}
             </tr>
@@ -119,6 +121,7 @@ function FlagQueue({ data }: { data: { total: number; flags: FlagEntry[] } }) {
         <select
           className="quality-filter-select"
           value={vsFilter}
+          aria-label="Filter flags by value stream"
           onChange={(e) => setVsFilter(e.target.value)}
         >
           <option value="all">All Value Streams</option>
@@ -129,6 +132,7 @@ function FlagQueue({ data }: { data: { total: number; flags: FlagEntry[] } }) {
         <select
           className="quality-filter-select"
           value={sortBy}
+          aria-label="Sort flagged items"
           onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
         >
           <option value="location">Sort by Location</option>
@@ -268,23 +272,23 @@ function ModelHealth({ summary, ocs }: { summary: HealthSummary; ocs: OcHealth[]
       <table className="quality-table">
         <thead>
           <tr>
-            <th className="sortable" onClick={() => handleSort("title")}>OC Title{sortIndicator("title")}</th>
-            <th className="sortable" onClick={() => handleSort("bp_count")}>BPs{sortIndicator("bp_count")}</th>
-            <th className="sortable" onClick={() => handleSort("avg_ci_per_bp")}>Avg CI/BP{sortIndicator("avg_ci_per_bp")}</th>
-            <th className="sortable" onClick={() => handleSort("avg_drc_per_bp")}>Avg DRC/BP{sortIndicator("avg_drc_per_bp")}</th>
-            <th className="sortable" onClick={() => handleSort("has_lineage")}>Lineage{sortIndicator("has_lineage")}</th>
-            <th className="sortable" onClick={() => handleSort("completeness_pct")}>Review %{sortIndicator("completeness_pct")}</th>
-            <th className="sortable" onClick={() => handleSort("flag_count")}>Flags{sortIndicator("flag_count")}</th>
+            <th className="sortable"><button type="button" className="quality-sort-btn" onClick={() => handleSort("title")}>OC Title{sortIndicator("title")}</button></th>
+            <th className="sortable"><button type="button" className="quality-sort-btn" onClick={() => handleSort("bp_count")}>BPs{sortIndicator("bp_count")}</button></th>
+            <th className="sortable"><button type="button" className="quality-sort-btn" onClick={() => handleSort("avg_ci_per_bp")}>Avg CI/BP{sortIndicator("avg_ci_per_bp")}</button></th>
+            <th className="sortable"><button type="button" className="quality-sort-btn" onClick={() => handleSort("avg_drc_per_bp")}>Avg DRC/BP{sortIndicator("avg_drc_per_bp")}</button></th>
+            <th className="sortable"><button type="button" className="quality-sort-btn" onClick={() => handleSort("has_lineage")}>Lineage{sortIndicator("has_lineage")}</button></th>
+            <th className="sortable"><button type="button" className="quality-sort-btn" onClick={() => handleSort("completeness_pct")}>Review %{sortIndicator("completeness_pct")}</button></th>
+            <th className="sortable"><button type="button" className="quality-sort-btn" onClick={() => handleSort("flag_count")}>Flags{sortIndicator("flag_count")}</button></th>
           </tr>
         </thead>
         <tbody>
           {sorted.map((oc) => (
-            <tr
-              key={oc.id}
-              className="clickable-row"
-              onClick={() => navigate(`/oc/${oc.id}`)}
-            >
-              <td>{oc.title}</td>
+            <tr key={oc.id} className="clickable-row">
+              <td>
+                <button type="button" className="quality-row-link" onClick={() => navigate(`/oc/${oc.id}`)}>
+                  {oc.title}
+                </button>
+              </td>
               <td>{oc.bp_count}</td>
               <td>{oc.avg_ci_per_bp}</td>
               <td>{oc.avg_drc_per_bp}</td>

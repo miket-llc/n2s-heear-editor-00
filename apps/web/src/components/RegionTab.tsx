@@ -174,6 +174,7 @@ function VariantField({
           <div className="region-edit-area">
             <textarea
               className="region-edit-input"
+              aria-label={`${label} variant`}
               value={editValue}
               onChange={(e) => setEditValue(e.target.value)}
               onKeyDown={(e) => {
@@ -222,6 +223,7 @@ function VariantField({
         <div className="region-edit-area">
           <textarea
             className="region-edit-input"
+            aria-label={`${label} variant`}
             value={editValue}
             onChange={(e) => setEditValue(e.target.value)}
             onKeyDown={(e) => {

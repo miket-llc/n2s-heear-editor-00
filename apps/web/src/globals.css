@@ -897,6 +897,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
+  border: none;
+  padding: 0;
   border-radius: 3px;
   cursor: pointer;
   position: relative;
@@ -1330,6 +1332,10 @@
   flex-shrink: 0;
 }
 .step-text {
+  background: none;
+  border: none;
+  padding: 0;
+  text-align: left;
   font-size: 14px;
   line-height: 1.5;
   color: var(--text-secondary);
@@ -1445,6 +1451,8 @@
 
 /* ═══ OC Title Inline Edit ═══ */
 .oc-title-editable {
+  background: none;
+  border: none;
   cursor: text;
   border-radius: var(--radius-md);
   padding: 2px 4px;
@@ -1851,13 +1859,7 @@
   min-width: 80px;
   height: 40px;
   padding: 4px 8px;
-  text-align: center;
-  vertical-align: middle;
-  font-size: 12px;
-  font-weight: 600;
-  color: #fff;
   border-radius: var(--radius-sm);
-  cursor: pointer;
   transition: transform 0.1s, box-shadow 0.1s;
 }
 .heatmap-cell:hover {
@@ -1865,6 +1867,17 @@
   box-shadow: 0 0 12px rgba(255, 255, 255, 0.15);
   z-index: 1;
   position: relative;
+}
+.quality-heatmap-btn {
+  width: 100%;
+  height: 100%;
+  border: none;
+  background: none;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  font-family: var(--font-sans);
+  cursor: pointer;
 }
 
 /* Flag queue */
@@ -1908,12 +1921,21 @@
   white-space: nowrap;
 }
 .quality-table th.sortable {
-  cursor: pointer;
   -webkit-user-select: none;
   user-select: none;
 }
 .quality-table th.sortable:hover {
   color: var(--text-primary);
+}
+.quality-sort-btn {
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  padding: 0;
+  cursor: pointer;
 }
 .quality-table td {
   padding: 8px 12px;
@@ -1923,6 +1945,18 @@
 }
 .quality-table tr:hover td {
   background: var(--bg-hover);
+}
+.quality-row-link {
+  border: none;
+  background: none;
+  color: var(--text-primary);
+  font: inherit;
+  padding: 0;
+  text-align: left;
+  cursor: pointer;
+}
+.quality-row-link:hover {
+  color: var(--accent-bright);
 }
 
 .flag-location {
@@ -2085,6 +2119,10 @@
   margin-bottom: 4px;
 }
 .doc-title-editable {
+  background: none;
+  border: none;
+  padding: 0;
+  text-align: left;
   cursor: pointer;
   border-bottom: 1px dashed transparent;
   transition: border-color 0.15s;
@@ -3430,6 +3468,9 @@
   display: flex;
   align-items: center;
   gap: 8px;
+  width: 100%;
+  border: none;
+  background: none;
   padding: 8px 10px;
   cursor: pointer;
   transition: background 0.15s;
@@ -3582,11 +3623,11 @@
   color: var(--text-secondary);
   background: var(--bg-hover);
 }
-.activity-bar-btn[aria-selected="true"] {
+.activity-bar-btn[aria-pressed="true"] {
   color: var(--accent-bright);
   background: var(--accent-glow);
 }
-.activity-bar-btn[aria-selected="true"]::before {
+.activity-bar-btn[aria-pressed="true"]::before {
   content: '';
   position: absolute;
   left: -4px;
@@ -4182,7 +4223,6 @@
 .orphan-cluster-main {
   display: flex;
   align-items: stretch;
-  cursor: pointer;
   position: relative;
 }
 .orphan-cluster-conf-bar {
@@ -4194,9 +4234,14 @@
 .orphan-conf-low .orphan-cluster-conf-bar { background: var(--rose); }
 
 .orphan-cluster-body {
+  display: block;
   flex: 1;
+  background: none;
+  border: none;
   padding: 10px 12px;
   min-width: 0;
+  text-align: left;
+  cursor: pointer;
 }
 .orphan-cluster-slug {
   font-size: 13px;
@@ -4386,11 +4431,18 @@
   transition: transform 0.1s, box-shadow 0.1s, background 0.3s;
   min-width: 48px;
 }
-.gap-heatmap-cell[role="button"] { cursor: pointer; }
-.gap-heatmap-cell[role="button"]:hover {
+.gap-heatmap-cell:hover {
   transform: scale(1.08);
   box-shadow: 0 2px 8px rgba(0,0,0,0.2);
   z-index: 1;
+}
+.gap-heatmap-open {
+  width: 100%;
+  border: none;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  padding: 0;
 }
 .gap-cell-count {
   font-size: 14px;

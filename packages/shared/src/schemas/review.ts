@@ -28,29 +28,6 @@ export const SetReviewStateSchema = z.object({
 });
 export type SetReviewState = z.infer<typeof SetReviewStateSchema>;
 
-// --- Review Assignment ---
-export const AssignmentStatusSchema = z.enum([
-  "not_started",
-  "in_progress",
-  "complete",
-]);
-export type AssignmentStatus = z.infer<typeof AssignmentStatusSchema>;
-
-export const ReviewAssignmentSchema = z.object({
-  id: z.string().uuid(),
-  oc_id: z.string().uuid(),
-  reviewer_id: z.string().uuid(),
-  status: AssignmentStatusSchema,
-  assigned_at: z.string().datetime(),
-  started_at: z.string().datetime().nullable(),
-  completed_at: z.string().datetime().nullable(),
-  created_at: z.string().datetime(),
-  updated_at: z.string().datetime(),
-});
-export type ReviewAssignment = z.infer<typeof ReviewAssignmentSchema>;
-
-export const CreateAssignmentSchema = z.object({
-  oc_id: z.string().uuid(),
-  reviewer_id: z.string().uuid(),
-});
-export type CreateAssignment = z.infer<typeof CreateAssignmentSchema>;
+// Review-assignment schemas live in ./assignments.ts (R-03). The previous
+// stubs that lived here had no consumers and were superseded by the
+// expanded R-03 contract.

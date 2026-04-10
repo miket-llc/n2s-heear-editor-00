@@ -120,9 +120,10 @@ describe("review integration tests", () => {
   });
 
   it("GET /api/review/queue — returns grouped OCs", async () => {
-    const userId = "00000000-0000-0000-0000-000000000001";
+    // R-03: queue now reads request.user.id. Under AUTH_BYPASS=true the
+    // dev admin user (00000000-...-001) is injected, so no query param.
     const res = await supertest(app.server)
-      .get(`/api/review/queue?user_id=${userId}`)
+      .get(`/api/review/queue`)
       .expect(200);
 
     expect(res.body).toHaveProperty("flagged");
@@ -150,7 +151,9 @@ describe("review integration tests", () => {
     const ocs = await testSql`
       SELECT operational_capability_id FROM business_processes WHERE id = ${testBpId}
     `;
-    const ocId = ocs[0]!.operational_capability_id as string;
+    const firstOc = ocs[0];
+    if (!firstOc) throw new Error("expected one OC for the test BP");
+    const ocId = firstOc.operational_capability_id as string;
 
     const res = await supertest(app.server)
       .get(`/api/reviews/summary?oc_id=${ocId}`)

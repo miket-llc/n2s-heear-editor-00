@@ -30,7 +30,13 @@ function TestCaseCard({ tc }: { tc: BpTestCase }) {
 
   return (
     <div className={`test-case-card ${STATE_CLASSES[tc.review_state] ?? ""}`}>
-      <div className="test-case-header" onClick={() => setExpanded(!expanded)} role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === "Enter") setExpanded(!expanded); }}>
+      <button
+        type="button"
+        className="test-case-header"
+        onClick={() => setExpanded(!expanded)}
+        aria-expanded={expanded}
+        aria-label={`${expanded ? "Collapse" : "Expand"} test case ${tc.test_case_id}: ${tc.title}`}
+      >
         <span className={`child-state-dot ${tc.review_state}`} />
         <span className="test-case-id">{tc.test_case_id}</span>
         <span className="test-case-title">{tc.title}</span>
@@ -39,7 +45,7 @@ function TestCaseCard({ tc }: { tc: BpTestCase }) {
         <svg className={`bp-chevron-icon${expanded ? " open" : ""}`} width="14" height="14" viewBox="0 0 20 20" fill="none" aria-hidden="true">
           <path d="M7 4l6 6-6 6" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/>
         </svg>
-      </div>
+      </button>
 
       {expanded && (
         <div className="test-case-body">
@@ -162,6 +168,7 @@ export function TestCasesTab({ bpId }: Props) {
             <select
               className="test-cases-scope-select"
               value={scope}
+              aria-label="Test case generation scope"
               onChange={(e) => setScope(e.target.value as "full" | "regression" | "smoke")}
             >
               <option value="full">Full</option>

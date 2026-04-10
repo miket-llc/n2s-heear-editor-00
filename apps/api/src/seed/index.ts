@@ -11,6 +11,7 @@ import { parseHeearModel } from "./parsers/heear-model.js";
 import { parseSmeKit } from "./parsers/sme-kit.js";
 import { parseUserStories } from "./parsers/user-stories.js";
 import { seedUsers } from "./users.js";
+import { seedAssignments } from "./assignments.js";
 
 const databaseUrl = process.env["DATABASE_URL"];
 if (!databaseUrl) {
@@ -142,6 +143,7 @@ async function seed(): Promise<void> {
     "sme_gotchas",
     "sme_notes",
     "user_stories",
+    "review_assignments",
   ];
 
   // Get before counts
@@ -205,6 +207,9 @@ async function seed(): Promise<void> {
 
   // 4. Validate OC slugs against reconciliation map
   await validateReconciliationMap();
+
+  // 5. Seed review_assignments (R-03) — runs after users + OCs are present.
+  await seedAssignments(sql);
 
   // Get after counts
   const afterCounts = await getTableCounts(trackedTables);

@@ -234,6 +234,7 @@ export function ImportPage() {
                         <input
                           type="file"
                           accept=".xlsx"
+                          aria-label="Choose workbook file"
                           onChange={handleFileInput}
                           hidden
                         />
@@ -297,35 +298,41 @@ export function ImportPage() {
               {/* Entry list */}
               <div className="import-entries">
                 {entriesByStatus[activeSection as keyof typeof entriesByStatus]?.map((entry) => (
-                  <div key={`${entry.entity_type}-${entry.external_id}`} className={`import-entry entry-${entry.status}`}>
-                    <div className="entry-header">
-                      <span className="entry-type-badge">{entry.entity_type.replace(/_/g, " ")}</span>
-                      <span className="entry-title">{entry.title}</span>
-                      <span className="entry-id">{entry.external_id}</span>
-                      {entry.status === "removed" && entry.db_id && (
-                        <label className="entry-delete-toggle">
-                          <input
-                            type="checkbox"
-                            checked={deleteIds.has(entry.db_id)}
-                            onChange={() => toggleDelete(entry.db_id!)}
-                          />
-                          Mark for deletion
-                        </label>
-                      )}
-                    </div>
-                    {entry.status === "changed" && entry.field_diffs && (
-                      <div className="entry-diffs">
-                        {entry.field_diffs.map((fd) => (
-                          <div key={fd.field} className="field-diff">
-                            <span className="diff-field">{fd.field}:</span>
-                            <span className="diff-before">{fd.before ?? "(empty)"}</span>
-                            <span className="diff-arrow">&rarr;</span>
-                            <span className="diff-after">{fd.after ?? "(empty)"}</span>
+                  (() => {
+                    const deleteId = entry.status === "removed" ? entry.db_id : undefined;
+                    return (
+                      <div key={`${entry.entity_type}-${entry.external_id}`} className={`import-entry entry-${entry.status}`}>
+                        <div className="entry-header">
+                          <span className="entry-type-badge">{entry.entity_type.replace(/_/g, " ")}</span>
+                          <span className="entry-title">{entry.title}</span>
+                          <span className="entry-id">{entry.external_id}</span>
+                          {deleteId ? (
+                            <label className="entry-delete-toggle">
+                              <input
+                                type="checkbox"
+                                checked={deleteIds.has(deleteId)}
+                                aria-label={`Mark ${entry.title} for deletion`}
+                                onChange={() => toggleDelete(deleteId)}
+                              />
+                              Mark for deletion
+                            </label>
+                          ) : null}
+                        </div>
+                        {entry.status === "changed" && entry.field_diffs && (
+                          <div className="entry-diffs">
+                            {entry.field_diffs.map((fd) => (
+                              <div key={fd.field} className="field-diff">
+                                <span className="diff-field">{fd.field}:</span>
+                                <span className="diff-before">{fd.before ?? "(empty)"}</span>
+                                <span className="diff-arrow">&rarr;</span>
+                                <span className="diff-after">{fd.after ?? "(empty)"}</span>
+                              </div>
+                            ))}
                           </div>
-                        ))}
+                        )}
                       </div>
-                    )}
-                  </div>
+                    );
+                  })()
                 ))}
                 {entriesByStatus[activeSection as keyof typeof entriesByStatus]?.length === 0 && (
                   <div className="tab-placeholder">No {activeSection} entities.</div>
@@ -383,7 +390,7 @@ export function ImportPage() {
                       Drop a .csv file here or{" "}
                       <label className="dropzone-browse">
                         browse
-                        <input type="file" accept=".csv" onChange={(e) => { const f = e.target.files?.[0]; if (f) void handleCwFileUpload(f); }} hidden />
+                        <input type="file" accept=".csv" aria-label="Choose crosswalk CSV file" onChange={(e) => { const f = e.target.files?.[0]; if (f) void handleCwFileUpload(f); }} hidden />
                       </label>
                     </div>
                     <div className="dropzone-hint">CSV columns: external_id, heear_v2_name, product_team_name, educause_name</div>

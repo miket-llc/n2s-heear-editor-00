@@ -290,6 +290,7 @@ export function ContentBlock({
               ref={textareaRef}
               className="md-source"
               title={`Edit ${label}`}
+              aria-label={`Edit ${label}`}
               value={editValue}
               onChange={(e) => {
                 setEditValue(e.target.value);
@@ -328,6 +329,7 @@ export function ContentBlock({
           <textarea
             className="flag-textarea"
             placeholder="Describe the issue or correction needed..."
+            aria-label={`Flag note for ${label}`}
             value={flagNoteInput}
             onChange={(e) => setFlagNoteInput(e.target.value)}
             rows={3}

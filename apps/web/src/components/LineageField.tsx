@@ -60,6 +60,7 @@ export function LineageField({ label, colorClass, value, fieldName, entityId }: 
         <input
           ref={inputRef}
           className="lineage-edit-input"
+          aria-label={`Edit ${label}`}
           value={editValue}
           onChange={(e) => setEditValue(e.target.value)}
           onKeyDown={(e) => {

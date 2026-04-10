@@ -174,13 +174,15 @@ function ClusterCard({
       <div
         className="orphan-cluster-main"
         style={{ minHeight: `${String(blockHeight)}px` }}
-        onClick={onToggle}
-        role="button"
-        tabIndex={0}
-        onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") onToggle(); }}
       >
         <div className="orphan-cluster-conf-bar" />
-        <div className="orphan-cluster-body">
+        <button
+          type="button"
+          className="orphan-cluster-body"
+          onClick={onToggle}
+          aria-expanded={isExpanded}
+          aria-label={`${isExpanded ? "Collapse" : "Expand"} orphan cluster ${cluster.source_slug}`}
+        >
           <div className="orphan-cluster-slug">{cluster.source_slug}</div>
           <div className="orphan-cluster-meta">
             <span className="orphan-cluster-count">{cluster.entity_count}</span>{" "}
@@ -192,7 +194,7 @@ function ClusterCard({
               <span className="orphan-cluster-score">({Math.round(score * 100)}%)</span>
             </div>
           )}
-        </div>
+        </button>
         <button
           type="button"
           className={`orphan-cluster-action ${confClass}`}

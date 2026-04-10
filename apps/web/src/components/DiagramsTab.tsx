@@ -125,6 +125,7 @@ export function DiagramsTab({ entityType, entityId }: Props) {
           ref={fileInputRef}
           type="file"
           accept={entityType === "business_process" ? ".svg,.bpmn,.xml" : ".svg"}
+          aria-label="Upload diagram file"
           onChange={(e) => { void handleFileUpload(e); }}
           className="diagrams-upload-input"
         />
@@ -166,6 +167,7 @@ export function DiagramsTab({ entityType, entityId }: Props) {
           ref={fileInputRef}
           type="file"
           accept={entityType === "business_process" ? ".svg,.bpmn,.xml" : ".svg"}
+          aria-label="Upload new diagram file"
           onChange={(e) => { void handleFileUpload(e); }}
           className="diagrams-upload-input"
         />
