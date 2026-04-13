@@ -7095,3 +7095,61 @@ html.impersonating .auth-shell {
   opacity: 0.4;
   cursor: not-allowed;
 }
+
+/* W4-03: SO item header w/ delete, IP list */
+.so-item-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.so-item-actions,
+.ip-item-actions {
+  margin-left: auto;
+}
+.ip-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ip-item {
+  border: 1px solid rgba(180, 208, 233, 0.12);
+  border-radius: 4px;
+  padding: 8px 12px;
+  background: rgba(20, 54, 82, 0.2);
+}
+.ip-item-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.ip-item-name {
+  font-weight: 600;
+  color: var(--fg, #cbe0f0);
+}
+.ip-direction {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  padding: 2px 6px;
+  border-radius: 10px;
+  border: 1px solid currentColor;
+}
+.ip-direction--inbound {
+  color: #3efcdc;
+}
+.ip-direction--outbound {
+  color: #ffda7b;
+}
+.ip-direction--bidirectional {
+  color: #65d1ff;
+}
+.ip-item-detail {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--fg-dim, #b4d0e9);
+}
+.ip-detail-label {
+  color: #627e97;
+  margin-right: 6px;
+}

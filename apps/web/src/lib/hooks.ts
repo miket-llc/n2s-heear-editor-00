@@ -720,6 +720,19 @@ export interface BpDocData {
   configuration_items: Array<CiWithReviews>;
   delivery_readiness_checkpoints: Array<DrcWithReviews>;
   screens_objects: Array<ScreenObject>;
+  integration_points: Array<IntegrationPoint>;
+}
+
+export interface IntegrationPoint {
+  id: string;
+  external_id: string | null;
+  business_process_id: string;
+  title: string;
+  source_system: string | null;
+  target_system: string | null;
+  direction: "inbound" | "outbound" | "bidirectional" | null;
+  method: string | null;
+  display_order: number;
 }
 
 export function useVsDocument(id: string | null) {

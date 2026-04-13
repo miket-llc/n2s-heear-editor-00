@@ -570,7 +570,7 @@ export async function getBcDocument(bcId: string) {
 }
 
 export async function getBpDocument(bpId: string) {
-  const [bpRows, ciRows, drcRows, soRows] = await Promise.all([
+  const [bpRows, ciRows, drcRows, soRows, ipRows] = await Promise.all([
     db.execute(sql`
       SELECT bp.*,
              oc.title AS oc_title, oc.id AS oc_id, oc.external_id AS oc_external_id,
@@ -598,6 +598,11 @@ export async function getBpDocument(bpId: string) {
       WHERE so.business_process_id = ${bpId} AND so.deleted_at IS NULL
       ORDER BY so.display_order, so.screen_name
     `),
+    db.execute(sql`
+      SELECT ip.* FROM integration_points ip
+      WHERE ip.business_process_id = ${bpId} AND ip.deleted_at IS NULL
+      ORDER BY ip.display_order, ip.title
+    `),
   ]);
 
   const bp = bpRows[0];
@@ -608,6 +613,7 @@ export async function getBpDocument(bpId: string) {
     configuration_items: ciRows,
     delivery_readiness_checkpoints: drcRows,
     screens_objects: soRows,
+    integration_points: ipRows,
   };
 }
 

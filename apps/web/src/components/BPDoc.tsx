@@ -6,6 +6,7 @@ import { WorkflowStepsEditor, parseSteps } from "./WorkflowStepsEditor";
 import { ConfigItemsTable } from "./ConfigItemsTable";
 import { DrcChecklist } from "./DrcChecklist";
 import { ScreensObjectsList } from "./ScreensObjectsList";
+import { IntegrationPointsList } from "./IntegrationPointsList";
 import { ReferencesSection } from "./ReferencesSection";
 import { DocumentationTab } from "./DocumentationTab";
 import { UserStoriesTab } from "./UserStoriesTab";
@@ -111,13 +112,16 @@ export function BPDoc({ id }: Props) {
       </div>
 
       {/* Configuration Items */}
-      <ConfigItemsTable cis={doc.configuration_items} />
+      <ConfigItemsTable cis={doc.configuration_items} bpId={doc.id} />
 
       {/* Delivery Readiness Checkpoints */}
-      <DrcChecklist drcs={doc.delivery_readiness_checkpoints} />
+      <DrcChecklist drcs={doc.delivery_readiness_checkpoints} bpId={doc.id} />
 
       {/* Screens & Objects */}
-      <ScreensObjectsList items={doc.screens_objects} />
+      <ScreensObjectsList items={doc.screens_objects} bpId={doc.id} />
+
+      {/* Integration Points */}
+      <IntegrationPointsList items={doc.integration_points} bpId={doc.id} />
 
       {/* Notes */}
       {doc.notes && (
