@@ -1,3 +1,4 @@
+// Wave 5 — not wired into any route in Phase 3. Do not import.
 import { Sparkles } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useGapMatrix } from "../lib/hooks";

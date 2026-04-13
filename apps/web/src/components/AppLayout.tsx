@@ -62,12 +62,11 @@ export function AppLayout() {
     [navigatorWidth],
   );
 
-  const [healTab, setHealTab] = useState("orphans");
   const [healScope, setHealScope] = useState<{ type: "all" | "vs" | "bc"; id?: string; title?: string }>({ type: "all" });
 
   const renderDocument = () => {
     // Mode-specific views
-    if (activeMode === "heal") return <HealMode activeTab={healTab} scope={healScope} />;
+    if (activeMode === "heal") return <HealMode scope={healScope} />;
 
     // If we have a selectedNode, render its document
     if (selectedNode) {
@@ -153,7 +152,7 @@ export function AppLayout() {
         <nav className="navigator-landmark" aria-label="Document navigation">
           <ErrorBoundary fallbackLabel="Navigator failed to load">
             {activeMode === "heal" ? (
-              <HealSidebar onScopeChange={setHealScope} activeTab={healTab} onTabChange={setHealTab} />
+              <HealSidebar onScopeChange={setHealScope} />
             ) : (
               <Navigator activeOcId={ocId ?? null} />
             )}

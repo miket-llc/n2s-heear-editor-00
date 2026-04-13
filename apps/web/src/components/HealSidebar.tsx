@@ -5,17 +5,9 @@ import type { TreeNode } from "../lib/hooks";
 
 interface Props {
   onScopeChange: (scope: { type: "all" | "vs" | "bc"; id?: string; title?: string }) => void;
-  activeTab: string;
-  onTabChange: (tab: string) => void;
 }
 
-const TABS = [
-  { id: "orphans", label: "Orphans" },
-  { id: "gaps", label: "Gaps" },
-  { id: "imports", label: "Import Log" },
-];
-
-export function HealSidebar({ onScopeChange, activeTab, onTabChange }: Props) {
+export function HealSidebar({ onScopeChange }: Props) {
   const { data: tree } = useFullTree();
   const { data: health } = useQualityHealth();
   const [expandedVs, setExpandedVs] = useState<Set<string>>(new Set());
@@ -66,26 +58,7 @@ export function HealSidebar({ onScopeChange, activeTab, onTabChange }: Props) {
     <aside className="navigator heal-sidebar">
       <div className="heal-sidebar-header">
         <Activity size={16} strokeWidth={1.75} />
-        <span>Heal</span>
-      </div>
-
-      {/* Tabs */}
-      <div className="heal-sidebar-tabs" role="tablist" aria-label="Heal views">
-        {TABS.map((tab) => (
-          <button
-            key={tab.id}
-            type="button"
-            id={`heal-sidebar-tab-${tab.id}`}
-            role="tab"
-            className={`heal-sidebar-tab${activeTab === tab.id ? " active" : ""}`}
-            aria-selected={activeTab === tab.id}
-            aria-controls={`heal-sidebar-panel-${tab.id}`}
-            tabIndex={activeTab === tab.id ? 0 : -1}
-            onClick={() => onTabChange(tab.id)}
-          >
-            {tab.label}
-          </button>
-        ))}
+        <span>Orphans</span>
       </div>
 
       {/* Scope filter */}

@@ -1,3 +1,4 @@
+// Wave 5 — not wired into any route in Phase 3. Do not import.
 import { FileDown, Clock } from "lucide-react";
 import { useImportLog } from "../lib/hooks";
 
