@@ -342,6 +342,44 @@ describe("R-07 review authorization", () => {
     expect(drc.status).toBe(200);
   });
 
+  // R-10 regression fence — every mutating route must reject a session-less
+  // request when AUTH_BYPASS is off. Uses the same authzApp (authBypass:false)
+  // with no login step so no cookie is attached.
+  it("R-10: PUT /review/state with no session returns 401", async () => {
+    const res = await supertest(authzApp.server)
+      .put("/api/review/state")
+      .send({
+        entity_type: "business_process",
+        entity_id: fx.bpA,
+        field_name: "description",
+        state: "confirmed",
+      });
+    expect(res.status).toBe(401);
+  });
+
+  it("R-10: PUT /review/flag with no session returns 401", async () => {
+    const res = await supertest(authzApp.server)
+      .put("/api/review/flag")
+      .send({
+        entity_type: "business_process",
+        entity_id: fx.bpA,
+        field_name: "description",
+        flag_note: "nope",
+      });
+    expect(res.status).toBe(401);
+  });
+
+  it("R-10: DELETE /review/flag with no session returns 401", async () => {
+    const res = await supertest(authzApp.server)
+      .delete("/api/review/flag")
+      .send({
+        entity_type: "business_process",
+        entity_id: fx.bpA,
+        field_name: "description",
+      });
+    expect(res.status).toBe(401);
+  });
+
   it("GET /reviews/:type/:id/history returns entries after mutations", async () => {
     const adminAgent = supertest.agent(authzApp.server);
     await adminAgent.post("/api/auth/login").send({ email: ADMIN_EMAIL });

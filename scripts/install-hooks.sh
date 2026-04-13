@@ -7,6 +7,7 @@ if [ ! -d .git ]; then
 fi
 
 mkdir -p .git/hooks
-cp scripts/check-podman.sh .git/hooks/pre-commit
+cp scripts/pre-commit.sh .git/hooks/pre-commit
 chmod +x .git/hooks/pre-commit
-echo "  Git hooks installed"
+chmod +x scripts/check-podman.sh scripts/check-auth-gates.sh scripts/pre-commit.sh
+echo "  Git hooks installed (podman + auth gates)"

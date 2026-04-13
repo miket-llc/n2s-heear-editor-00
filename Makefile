@@ -1,4 +1,4 @@
-.PHONY: dev db migrate seed test build clean setup pgadmin install-hooks lint-podman
+.PHONY: dev db migrate seed test build clean setup pgadmin install-hooks lint-podman lint-gates
 
 dev: db
 	@echo "Waiting for database..."
@@ -42,3 +42,7 @@ install-hooks:
 
 lint-podman:
 	@bash scripts/check-podman.sh
+
+lint-gates:
+	@bash scripts/check-podman.sh
+	@bash scripts/check-auth-gates.sh

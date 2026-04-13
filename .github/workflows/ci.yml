@@ -1,0 +1,71 @@
+# R-10 regression fence. Runs lint, typecheck, auth/podman gates, and the
+# full test suite against a throwaway Postgres service container on every
+# push and pull request. This workflow is the only place the repo relies
+# on a non-Podman container runtime; local dev remains Podman-exclusive
+# and the pre-commit hook still enforces it.
+
+name: build-and-test
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: heear
+          POSTGRES_PASSWORD: heear
+          POSTGRES_DB: heear_editor
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U heear -d heear_editor"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+
+    env:
+      DATABASE_URL: postgresql://heear:heear@localhost:5432/heear_editor
+      NODE_ENV: test
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Build shared package
+        run: npm run build -w packages/shared
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Typecheck
+        run: npx tsc -b
+
+      - name: Podman policy gate
+        run: bash scripts/check-podman.sh
+
+      - name: Auth gates
+        run: bash scripts/check-auth-gates.sh
+
+      - name: Migrate
+        run: npm run migrate -w apps/api
+
+      - name: Seed
+        run: npm run seed -w apps/api
+
+      - name: Test
+        run: npm test
