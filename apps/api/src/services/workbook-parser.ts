@@ -236,15 +236,17 @@ function parseWorkbookSheets(workbook: ExcelJS.Workbook): ParsedWorkbook {
         ? relatedBpIds.split(",").map((s) => s.trim()).filter(Boolean)
         : [];
 
+      const actions = cellStr(row, 6);
+      const objects = cellStr(row, 5);
       result.screens_objects.push({
         external_id: screenId,
         bp_external_ids: bpIds,
         screen_name: cellStr(row, 3) ?? screenId,
-        primary_user_actions: cellStr(row, 6)
-          ? cellStr(row, 6)!.split(",").map((s) => s.trim()).filter(Boolean)
+        primary_user_actions: actions
+          ? actions.split(",").map((s) => s.trim()).filter(Boolean)
           : [],
-        key_objects_displayed: cellStr(row, 5)
-          ? cellStr(row, 5)!.split(",").map((s) => s.trim()).filter(Boolean)
+        key_objects_displayed: objects
+          ? objects.split(",").map((s) => s.trim()).filter(Boolean)
           : [],
       });
     });

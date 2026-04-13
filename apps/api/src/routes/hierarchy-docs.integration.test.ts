@@ -18,14 +18,22 @@ beforeAll(async () => {
 
   // Get test IDs from seeded data
   const vs = await testSql`SELECT id FROM value_streams WHERE deleted_at IS NULL ORDER BY display_order LIMIT 1`;
-  testVsId = vs[0]!.id as string;
+  const vsRow = vs[0];
+  if (!vsRow) throw new Error("seed DB must contain at least one value stream");
+  testVsId = vsRow.id as string;
 
   const bc = await testSql`SELECT id FROM business_capabilities WHERE value_stream_id = ${testVsId} AND deleted_at IS NULL ORDER BY display_order LIMIT 1`;
-  testBcId = bc[0]!.id as string;
+  const bcRow = bc[0];
+  if (!bcRow) throw new Error("seed DB must contain at least one BC under the first VS");
+  testBcId = bcRow.id as string;
 
   const oc = await testSql`SELECT id FROM operational_capabilities WHERE business_capability_id = ${testBcId} AND deleted_at IS NULL ORDER BY display_order LIMIT 1`;
-  const bp = await testSql`SELECT id FROM business_processes WHERE operational_capability_id = ${oc[0]!.id} AND deleted_at IS NULL ORDER BY display_order LIMIT 1`;
-  testBpId = bp[0]!.id as string;
+  const ocRow = oc[0];
+  if (!ocRow) throw new Error("seed DB must contain at least one OC under the first BC");
+  const bp = await testSql`SELECT id FROM business_processes WHERE operational_capability_id = ${ocRow.id as string} AND deleted_at IS NULL ORDER BY display_order LIMIT 1`;
+  const bpRow = bp[0];
+  if (!bpRow) throw new Error("seed DB must contain at least one BP under the first OC");
+  testBpId = bpRow.id as string;
 
   app = Fastify({ logger: false });
   await registerPlugins(app);

@@ -58,8 +58,8 @@ describe("review.service", () => {
       WHERE entity_type = 'content_review' AND entity_id = ${review.id}
       ORDER BY created_at DESC LIMIT 1
     `;
-    expect(logs.length).toBeGreaterThan(0);
-    const log = logs[0]!;
+    const log = logs[0];
+    if (!log) throw new Error("expected audit log row");
     expect(log.operation).toBe("UPDATE");
     expect((log.new_values as Record<string, unknown>).state).toBe("confirmed");
   });
@@ -82,9 +82,10 @@ describe("review.service", () => {
       WHERE entity_type = 'content_review' AND entity_id = ${review.id}
       ORDER BY created_at DESC LIMIT 1
     `;
-    expect(logs.length).toBeGreaterThan(0);
-    expect((logs[0]!.new_values as Record<string, unknown>).state).toBe("flagged");
-    expect((logs[0]!.new_values as Record<string, unknown>).flag_note).toBe("Process description is outdated.");
+    const log = logs[0];
+    if (!log) throw new Error("expected audit log row");
+    expect((log.new_values as Record<string, unknown>).state).toBe("flagged");
+    expect((log.new_values as Record<string, unknown>).flag_note).toBe("Process description is outdated.");
   });
 
   it("resolveFlag clears flag and writes audit log", async () => {
@@ -106,16 +107,17 @@ describe("review.service", () => {
       role: "admin",
     });
 
-    expect(review).not.toBeNull();
-    expect(review!.state).toBe("unreviewed");
-    expect(review!.flag_note).toBeNull();
+    if (!review) throw new Error("expected resolved review");
+    expect(review.state).toBe("unreviewed");
+    expect(review.flag_note).toBeNull();
 
     const logs = await testSql`
       SELECT * FROM audit_log
-      WHERE entity_type = 'content_review' AND entity_id = ${review!.id}
+      WHERE entity_type = 'content_review' AND entity_id = ${review.id}
       ORDER BY created_at DESC LIMIT 1
     `;
-    expect(logs.length).toBeGreaterThan(0);
-    expect((logs[0]!.new_values as Record<string, unknown>).state).toBe("unreviewed");
+    const log = logs[0];
+    if (!log) throw new Error("expected audit log row");
+    expect((log.new_values as Record<string, unknown>).state).toBe("unreviewed");
   });
 });

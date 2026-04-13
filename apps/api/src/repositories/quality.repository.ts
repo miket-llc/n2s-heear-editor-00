@@ -69,17 +69,18 @@ export async function getCoverageMap(): Promise<VsCoverage[]> {
     const total = r.total_count as number;
     const flagged = r.flag_count as number;
 
-    if (!vsMap.has(vsId)) {
-      vsMap.set(vsId, {
+    let vs = vsMap.get(vsId);
+    if (!vs) {
+      vs = {
         id: vsId,
         external_id: r.vs_external_id as string | null,
         title: r.vs_title as string,
         completeness_pct: 0,
         business_capabilities: [],
-      });
+      };
+      vsMap.set(vsId, vs);
     }
 
-    const vs = vsMap.get(vsId)!;
     vs.business_capabilities.push({
       id: r.bc_id as string,
       external_id: r.bc_external_id as string | null,

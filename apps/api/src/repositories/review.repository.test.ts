@@ -118,11 +118,11 @@ describe("review.repository", () => {
       reviewerId: REVIEWER_ID,
     });
 
-    expect(review).not.toBeNull();
-    expect(review!.state).toBe("unreviewed");
-    expect(review!.flag_note).toBeNull();
-    expect(review!.resolved_at).not.toBeNull();
-    expect(review!.resolved_by).toBe(REVIEWER_ID);
+    if (!review) throw new Error("expected resolved review");
+    expect(review.state).toBe("unreviewed");
+    expect(review.flag_note).toBeNull();
+    expect(review.resolved_at).not.toBeNull();
+    expect(review.resolved_by).toBe(REVIEWER_ID);
   });
 
   it("getReviewSummary returns correct counts for an OC", async () => {

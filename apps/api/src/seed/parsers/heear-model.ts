@@ -566,9 +566,10 @@ export async function parseHeearModel(
       }
 
       // Queue for async processing
-      (ciStats as SeedStats & { _queue?: CiQueueItem[] })._queue =
-        (ciStats as SeedStats & { _queue?: CiQueueItem[] })._queue ?? [];
-      (ciStats as SeedStats & { _queue?: CiQueueItem[] })._queue!.push({
+      const statsWithQueue = ciStats as SeedStats & { _queue?: CiQueueItem[] };
+      const queue = statsWithQueue._queue ?? [];
+      statsWithQueue._queue = queue;
+      queue.push({
         configId,
         bpUuid,
         product: cellStr(row, 6),

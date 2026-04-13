@@ -48,8 +48,8 @@ describe("content.service", () => {
       userId: REVIEWER_ID,
     });
 
-    expect(result).not.toBeNull();
-    expect(result!.entity.description).toBe("Service test update");
+    if (!result) throw new Error("expected update result");
+    expect(result.entity.description).toBe("Service test update");
 
     // Verify audit log
     const logs = await testSql`
@@ -58,8 +58,9 @@ describe("content.service", () => {
         AND operation = 'UPDATE'
       ORDER BY created_at DESC LIMIT 1
     `;
-    expect(logs.length).toBeGreaterThan(0);
-    expect((logs[0]!.new_values as Record<string, unknown>).description).toBe("Service test update");
+    const logRow = logs[0];
+    if (!logRow) throw new Error("expected audit log row");
+    expect((logRow.new_values as Record<string, unknown>).description).toBe("Service test update");
   });
 
   it("resets confirmed review to unreviewed when content is edited", async () => {
@@ -80,8 +81,8 @@ describe("content.service", () => {
       userId: REVIEWER_ID,
     });
 
-    expect(result).not.toBeNull();
-    expect(result!.resetFields).toContain("description");
+    if (!result) throw new Error("expected update result");
+    expect(result.resetFields).toContain("description");
 
     // Verify review state was reset
     const reviews = await testSql`
@@ -90,7 +91,9 @@ describe("content.service", () => {
         AND entity_id = ${testBpId}
         AND field_name = 'description'
     `;
-    expect(reviews[0]!.state).toBe("unreviewed");
+    const reviewRow = reviews[0];
+    if (!reviewRow) throw new Error("expected content_review row");
+    expect(reviewRow.state).toBe("unreviewed");
 
     // Verify audit log for state reset
     const logs = await testSql`
@@ -98,8 +101,9 @@ describe("content.service", () => {
       WHERE entity_type = 'content_review' AND entity_id = ${testBpId}
       ORDER BY created_at DESC LIMIT 1
     `;
-    expect(logs.length).toBeGreaterThan(0);
-    expect((logs[0]!.new_values as Record<string, unknown>).reason).toBe("content_edited");
+    const logRow = logs[0];
+    if (!logRow) throw new Error("expected audit log row");
+    expect((logRow.new_values as Record<string, unknown>).reason).toBe("content_edited");
   });
 
   it("preserves flagged state when content is edited", async () => {
@@ -121,8 +125,8 @@ describe("content.service", () => {
       userId: REVIEWER_ID,
     });
 
-    expect(result).not.toBeNull();
-    expect(result!.resetFields).not.toContain("description");
+    if (!result) throw new Error("expected update result");
+    expect(result.resetFields).not.toContain("description");
 
     // Verify flag is preserved
     const reviews = await testSql`
@@ -131,8 +135,10 @@ describe("content.service", () => {
         AND entity_id = ${testBpId}
         AND field_name = 'description'
     `;
-    expect(reviews[0]!.state).toBe("flagged");
-    expect(reviews[0]!.flag_note).toBe("Needs correction.");
+    const reviewRow = reviews[0];
+    if (!reviewRow) throw new Error("expected content_review row");
+    expect(reviewRow.state).toBe("flagged");
+    expect(reviewRow.flag_note).toBe("Needs correction.");
   });
 
   it("returns null for unknown entity type", async () => {

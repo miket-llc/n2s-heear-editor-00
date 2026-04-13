@@ -45,8 +45,8 @@ afterAll(async () => {
 describe("content.repository", () => {
   it("getEntityById returns a BP by id", async () => {
     const entity = await getEntityById("business_process", testBpId);
-    expect(entity).not.toBeNull();
-    expect(entity!.id).toBe(testBpId);
+    if (!entity) throw new Error("expected BP entity");
+    expect(entity.id).toBe(testBpId);
   });
 
   it("getEntityById returns null for unknown type", async () => {
@@ -58,8 +58,8 @@ describe("content.repository", () => {
     const updated = await updateEntity("business_process", testBpId, {
       description: "Updated by test",
     });
-    expect(updated).not.toBeNull();
-    expect(updated!.description).toBe("Updated by test");
+    if (!updated) throw new Error("expected updated BP");
+    expect(updated.description).toBe("Updated by test");
   });
 
   it("updateEntity ignores fields not in the allow-list", async () => {
@@ -67,8 +67,8 @@ describe("content.repository", () => {
       description: "Valid update",
       title: "Should be ignored for BP",
     });
-    expect(updated).not.toBeNull();
-    expect(updated!.description).toBe("Valid update");
+    if (!updated) throw new Error("expected updated BP");
+    expect(updated.description).toBe("Valid update");
   });
 
   it("updateEntity returns null when no valid fields provided", async () => {
@@ -103,7 +103,9 @@ describe("content.repository", () => {
         AND entity_id = ${testBpId}
         AND field_name = 'description'
     `;
-    expect(rows[0]!.state).toBe("unreviewed");
+    const row = rows[0];
+    if (!row) throw new Error("expected content_review row");
+    expect(row.state).toBe("unreviewed");
   });
 
   it("resetConfirmedReviews skips flagged fields", async () => {
@@ -132,7 +134,9 @@ describe("content.repository", () => {
         AND entity_id = ${testBpId}
         AND field_name = 'description'
     `;
-    expect(rows[0]!.state).toBe("flagged");
-    expect(rows[0]!.flag_note).toBe("Test flag");
+    const row = rows[0];
+    if (!row) throw new Error("expected content_review row");
+    expect(row.state).toBe("flagged");
+    expect(row.flag_note).toBe("Test flag");
   });
 });

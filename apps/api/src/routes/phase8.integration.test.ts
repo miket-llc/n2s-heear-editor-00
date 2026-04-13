@@ -22,12 +22,14 @@ beforeAll(async () => {
     FROM operational_capabilities WHERE deleted_at IS NULL
     ORDER BY display_order LIMIT 1
   `;
-  testOcId = oc[0]!.id as string;
-  testOcExtId = oc[0]!.external_id as string;
+  const ocRow = oc[0];
+  if (!ocRow) throw new Error("seed DB must contain at least one OC");
+  testOcId = ocRow.id as string;
+  testOcExtId = ocRow.external_id as string;
   origLineage = {
-    heear_v2_name: oc[0]!.heear_v2_name as string | null,
-    product_team_name: oc[0]!.product_team_name as string | null,
-    educause_name: oc[0]!.educause_name as string | null,
+    heear_v2_name: ocRow.heear_v2_name as string | null,
+    product_team_name: ocRow.product_team_name as string | null,
+    educause_name: ocRow.educause_name as string | null,
   };
 
   app = Fastify({ logger: false });
@@ -110,8 +112,10 @@ nonexistent-oc,Foo,Bar,Baz`;
 
     // Verify the OC was updated
     const oc = await testSql`SELECT heear_v2_name, product_team_name FROM operational_capabilities WHERE id = ${testOcId}`;
-    expect(oc[0]!.heear_v2_name).toBe("CW HEEAR Name");
-    expect(oc[0]!.product_team_name).toBe("CW Product Team");
+    const ocRow = oc[0];
+    if (!ocRow) throw new Error("expected OC row after crosswalk commit");
+    expect(ocRow.heear_v2_name).toBe("CW HEEAR Name");
+    expect(ocRow.product_team_name).toBe("CW Product Team");
   });
 
   it("POST /api/import/crosswalk/commit — returns 404 for expired import", async () => {

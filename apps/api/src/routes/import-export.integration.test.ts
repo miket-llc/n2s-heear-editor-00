@@ -112,7 +112,9 @@ describe("import/export integration tests", () => {
     const ocs = await testSql`
       SELECT id FROM operational_capabilities WHERE deleted_at IS NULL LIMIT 1
     `;
-    const ocId = ocs[0]!.id as string;
+    const firstOc = ocs[0];
+    if (!firstOc) throw new Error("expected at least one OC");
+    const ocId = firstOc.id as string;
 
     const res = await supertest(app.server)
       .post("/api/export")
@@ -144,7 +146,9 @@ describe("import/export integration tests", () => {
         )
       LIMIT 1
     `;
-    const ocId = ocs[0]!.id as string;
+    const firstOc = ocs[0];
+    if (!firstOc) throw new Error("expected at least one OC with BPs");
+    const ocId = firstOc.id as string;
 
     // Export the OC
     const exportRes = await supertest(app.server)

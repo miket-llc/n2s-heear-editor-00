@@ -16,7 +16,9 @@ beforeAll(async () => {
   testSql = postgres(dbUrl);
 
   const vs = await testSql`SELECT id FROM value_streams WHERE deleted_at IS NULL ORDER BY display_order LIMIT 1`;
-  testVsId = vs[0]!.id as string;
+  const vsRow = vs[0];
+  if (!vsRow) throw new Error("seed DB must contain at least one value stream");
+  testVsId = vsRow.id as string;
 
   app = Fastify({ logger: false });
   await registerPlugins(app);

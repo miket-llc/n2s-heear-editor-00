@@ -8,6 +8,19 @@ import {
   type ParsedWorkbook,
 } from "./workbook-parser.js";
 
+/**
+ * Extract the `id` from the first row of an INSERT ... RETURNING id result.
+ * Every call site in this file performs a single-row insert, so the only
+ * way the first row is missing is a DB-level failure — treat it as one.
+ */
+function firstInsertedId(rows: readonly Record<string, unknown>[]): string {
+  const row = rows[0];
+  if (!row || typeof row.id !== "string") {
+    throw new Error("INSERT ... RETURNING id produced no row");
+  }
+  return row.id;
+}
+
 // --- Diff types ---
 
 export interface FieldDiff {
@@ -337,7 +350,7 @@ export async function commitImport(
         VALUES (${vs.external_id}, ${vs.title}, 0)
         RETURNING id
       `);
-      vsMap.set(vs.external_id, rows[0]!.id as string);
+      vsMap.set(vs.external_id, firstInsertedId(rows));
       counts.inserted++;
     } else if (entry.status === "changed") {
       await db.execute(sql`
@@ -360,7 +373,7 @@ export async function commitImport(
         VALUES (${bc.external_id}, ${vsUuid}, ${bc.title}, 0)
         RETURNING id
       `);
-      bcMap.set(bc.external_id, rows[0]!.id as string);
+      bcMap.set(bc.external_id, firstInsertedId(rows));
       counts.inserted++;
     } else if (entry.status === "changed") {
       await db.execute(sql`
@@ -383,7 +396,7 @@ export async function commitImport(
         VALUES (${oc.external_id}, ${bcUuid}, ${oc.title}, 0)
         RETURNING id
       `);
-      ocMap.set(oc.external_id, rows[0]!.id as string);
+      ocMap.set(oc.external_id, firstInsertedId(rows));
       counts.inserted++;
     } else if (entry.status === "changed") {
       await db.execute(sql`
@@ -417,7 +430,7 @@ export async function commitImport(
           ${bpmnStatusId}, 0
         ) RETURNING id
       `);
-      const bpId = rows[0]!.id as string;
+      const bpId = firstInsertedId(rows);
       bpMap.set(bp.external_id, bpId);
       counts.inserted++;
 
@@ -480,7 +493,7 @@ export async function commitImport(
           ${ci.configuration_object}, ${ci.notes}, ${ci.display_order}
         ) RETURNING id
       `);
-      const ciId = rows[0]!.id as string;
+      const ciId = firstInsertedId(rows);
       counts.inserted++;
 
       for (const fieldName of ["notes", "configuration_object"]) {
@@ -531,7 +544,7 @@ export async function commitImport(
           ${drc.product_scope}, ${drc.area}, 0
         ) RETURNING id
       `);
-      const drcId = rows[0]!.id as string;
+      const drcId = firstInsertedId(rows);
       counts.inserted++;
 
       for (const fieldName of ["checkpoint_question", "remediation_hint"]) {

@@ -25,7 +25,8 @@ beforeAll(async () => {
     FROM business_processes bp WHERE bp.deleted_at IS NULL
     ORDER BY bp.id OFFSET 3 LIMIT 1
   `;
-  const bpRow = bps[0]!;
+  const bpRow = bps[0];
+  if (!bpRow) throw new Error("seed DB must contain at least 4 business processes");
   testBpId = bpRow.bp_id as string;
   testOcId = bpRow.oc_id as string;
 
@@ -39,13 +40,15 @@ beforeAll(async () => {
     WHERE business_process_id = ${testBpId} AND deleted_at IS NULL LIMIT 1
   `;
 
-  testCiId = cis.length > 0 ? (cis[0]!.id as string) : "";
-  testDrcId = drcs.length > 0 ? (drcs[0]!.id as string) : "";
+  const firstCi = cis[0];
+  const firstDrc = drcs[0];
+  testCiId = firstCi ? (firstCi.id as string) : "";
+  testDrcId = firstDrc ? (firstDrc.id as string) : "";
 
   originals = {
     bp: { description: bpRow.description, notes: bpRow.notes, workflow_steps: bpRow.workflow_steps },
-    ci: cis.length > 0 ? { notes: cis[0]!.notes, configuration_object: cis[0]!.configuration_object } : {},
-    drc: drcs.length > 0 ? { checkpoint_question: drcs[0]!.checkpoint_question, remediation_hint: drcs[0]!.remediation_hint } : {},
+    ci: firstCi ? { notes: firstCi.notes, configuration_object: firstCi.configuration_object } : {},
+    drc: firstDrc ? { checkpoint_question: firstDrc.checkpoint_question, remediation_hint: firstDrc.remediation_hint } : {},
   };
 
   // Reset review states
@@ -206,8 +209,10 @@ describe("content integration tests", () => {
     const origOc = await testSql`
       SELECT title, description FROM operational_capabilities WHERE id = ${testOcId}
     `;
-    const origTitle = origOc[0]!.title as string;
-    const origDesc = origOc[0]!.description;
+    const origOcRow = origOc[0];
+    if (!origOcRow) throw new Error("expected OC row for testOcId");
+    const origTitle = origOcRow.title as string;
+    const origDesc = origOcRow.description;
 
     const res = await supertest(app.server)
       .put(`/api/content/operational-capabilities/${testOcId}`)

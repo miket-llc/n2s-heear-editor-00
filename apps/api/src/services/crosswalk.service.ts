@@ -31,12 +31,13 @@ const crosswalkCache = new Map<string, { rows: CrosswalkPreview[]; expires: numb
 
 export async function parseCrosswalk(csvText: string): Promise<CrosswalkParseResult> {
   const lines = csvText.trim().split(/\r?\n/);
-  if (lines.length < 2) {
+  const headerLine = lines[0];
+  if (!headerLine || lines.length < 2) {
     throw new Error("CSV must have a header row and at least one data row");
   }
 
   // Parse header
-  const header = lines[0]!.split(",").map((h) => h.trim().toLowerCase());
+  const header = headerLine.split(",").map((h) => h.trim().toLowerCase());
   const extIdx = header.indexOf("external_id");
   const h2Idx = header.indexOf("heear_v2_name");
   const ptIdx = header.indexOf("product_team_name");
@@ -47,7 +48,9 @@ export async function parseCrosswalk(csvText: string): Promise<CrosswalkParseRes
   // Parse rows
   const parsed: CrosswalkRow[] = [];
   for (let i = 1; i < lines.length; i++) {
-    const line = lines[i]!.trim();
+    const rawLine = lines[i];
+    if (!rawLine) continue;
+    const line = rawLine.trim();
     if (!line) continue;
     const cols = parseCSVLine(line);
     const extId = cols[extIdx]?.trim() ?? "";
@@ -143,7 +146,8 @@ function parseCSVLine(line: string): string[] {
   let current = "";
   let inQuotes = false;
   for (let i = 0; i < line.length; i++) {
-    const ch = line[i]!;
+    const ch = line[i];
+    if (ch === undefined) break;
     if (inQuotes) {
       if (ch === '"' && line[i + 1] === '"') {
         current += '"';

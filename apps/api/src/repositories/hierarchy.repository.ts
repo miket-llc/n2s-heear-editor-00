@@ -480,8 +480,8 @@ export async function getVsDocument(vsId: string) {
     `),
   ]);
 
-  if (vsRows.length === 0) return null;
-  const vs = vsRows[0]!;
+  const vs = vsRows[0];
+  if (!vs) return null;
 
   return {
     id: vs.id as string,
@@ -544,8 +544,8 @@ export async function getBcDocument(bcId: string) {
     `),
   ]);
 
-  if (bcRows.length === 0) return null;
-  const bc = bcRows[0]!;
+  const bc = bcRows[0];
+  if (!bc) return null;
 
   return {
     id: bc.id as string,
@@ -600,8 +600,8 @@ export async function getBpDocument(bpId: string) {
     `),
   ]);
 
-  if (bpRows.length === 0) return null;
-  const bp = bpRows[0]!;
+  const bp = bpRows[0];
+  if (!bp) return null;
 
   return {
     ...bp,
