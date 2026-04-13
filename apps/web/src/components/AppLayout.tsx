@@ -9,8 +9,6 @@ import { Navigator } from "./Navigator";
 import { ActivityBar } from "./ActivityBar";
 import { HealSidebar } from "./HealSidebar";
 import { HealMode } from "./HealMode";
-import { AmplifyNavigatorPanel } from "./AmplifyNavigatorPanel";
-import { AmplifyDocPlaceholder } from "./AmplifyDocPlaceholder";
 import { ValueStreamDoc } from "./ValueStreamDoc";
 import { BusinessCapabilityDoc } from "./BusinessCapabilityDoc";
 import { OcDoc } from "./OcDoc";
@@ -70,7 +68,6 @@ export function AppLayout() {
   const renderDocument = () => {
     // Mode-specific views
     if (activeMode === "heal") return <HealMode activeTab={healTab} scope={healScope} />;
-    if (activeMode === "amplify") return <AmplifyDocPlaceholder />;
 
     // If we have a selectedNode, render its document
     if (selectedNode) {
@@ -155,12 +152,10 @@ export function AppLayout() {
         <ActivityBar />
         <nav className="navigator-landmark" aria-label="Document navigation">
           <ErrorBoundary fallbackLabel="Navigator failed to load">
-            {activeMode === "explore" ? (
-              <Navigator activeOcId={ocId ?? null} />
-            ) : activeMode === "heal" ? (
+            {activeMode === "heal" ? (
               <HealSidebar onScopeChange={setHealScope} activeTab={healTab} onTabChange={setHealTab} />
             ) : (
-              <AmplifyNavigatorPanel />
+              <Navigator activeOcId={ocId ?? null} />
             )}
           </ErrorBoundary>
         </nav>

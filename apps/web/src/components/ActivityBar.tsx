@@ -1,5 +1,5 @@
 import { useNavigate } from "react-router-dom";
-import { Compass, ClipboardCheck, Activity, Sparkles, Settings } from "lucide-react";
+import { Compass, ClipboardCheck, Activity, Settings } from "lucide-react";
 import { useAppStore } from "../store/app-store";
 import type { ActivityMode } from "../store/app-store";
 import { useCurrentUser } from "../lib/hooks";
@@ -8,7 +8,6 @@ const MODES: { mode: ActivityMode; Icon: typeof Compass; label: string; shortLab
   { mode: "explore", Icon: Compass, label: "Explore the model", shortLabel: "Explore" },
   { mode: "review", Icon: ClipboardCheck, label: "Review queue", shortLabel: "Review" },
   { mode: "heal", Icon: Activity, label: "Model health", shortLabel: "Heal" },
-  { mode: "amplify", Icon: Sparkles, label: "AI amplification", shortLabel: "Amplify" },
 ];
 
 export function ActivityBar() {
