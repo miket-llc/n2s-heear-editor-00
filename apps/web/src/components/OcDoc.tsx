@@ -13,6 +13,8 @@ import { AiGenerateButton } from "./AiGenerateButton";
 import { DocumentationTab } from "./DocumentationTab";
 import { UserStoriesTab } from "./UserStoriesTab";
 import { DiagramsTab } from "./DiagramsTab";
+import { AddNodeRow } from "./AddNodeRow";
+import { DeleteNodeButton } from "./DeleteNodeButton";
 
 function getOcStatus(summary: OcDetail["review_summary"]): {
   label: string;
@@ -431,6 +433,7 @@ export function OcDoc({ detail, forceExpandedBpIds, focusedField }: OcDocProps) 
                     {bp.external_id && <span className="bp-list-id">{bp.external_id}</span>}
                     <span className="child-stat">{bp.ci_count} CI</span>
                     <span className="child-stat">{bp.drc_count} DRC</span>
+                    <DeleteNodeButton type="bp" id={bp.id} label={bp.title} />
                   </span>
                 </div>
 
@@ -462,8 +465,8 @@ export function OcDoc({ detail, forceExpandedBpIds, focusedField }: OcDocProps) 
                         review={workflowReview}
                       />
                     )}
-                    <ConfigItemsTable cis={bpCis} />
-                    <DrcChecklist drcs={bpDrcs} />
+                    <ConfigItemsTable cis={bpCis} bpId={bp.id} />
+                    <DrcChecklist drcs={bpDrcs} bpId={bp.id} />
                     {aiEnabled && (
                       <AiGenerateButton
                         bpId={bp.id}
@@ -491,6 +494,12 @@ export function OcDoc({ detail, forceExpandedBpIds, focusedField }: OcDocProps) 
           {detail.business_processes.length === 0 && (
             <div className="tab-placeholder">No business processes under this OC.</div>
           )}
+          <AddNodeRow
+            type="bp"
+            label="Add Business Process"
+            parentFields={{ operational_capability_id: detail.id }}
+            titlePlaceholder="New business process title…"
+          />
         </div>
       </div>
 

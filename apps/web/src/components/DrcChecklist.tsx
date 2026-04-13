@@ -1,8 +1,12 @@
 import type { DrcWithReviews } from "../lib/hooks";
 import { ContentBlock } from "./ContentBlock";
+import { AddNodeRow } from "./AddNodeRow";
+import { DeleteNodeButton } from "./DeleteNodeButton";
 
 interface Props {
   drcs: DrcWithReviews[];
+  /** When provided, renders the "+ Add DRC" affordance and per-row Delete. */
+  bpId?: string;
 }
 
 function getAggState(reviews: DrcWithReviews["reviews"]): string {
@@ -11,7 +15,7 @@ function getAggState(reviews: DrcWithReviews["reviews"]): string {
   return "unreviewed";
 }
 
-export function DrcChecklist({ drcs }: Props) {
+export function DrcChecklist({ drcs, bpId }: Props) {
   if (drcs.length === 0) {
     return (
       <div className="doc-section">
@@ -20,6 +24,14 @@ export function DrcChecklist({ drcs }: Props) {
           <span className="doc-section-count">0</span>
         </div>
         <div className="tab-placeholder">No checkpoints.</div>
+        {bpId && (
+          <AddNodeRow
+            type="drc"
+            label="Add DRC"
+            parentFields={{ business_process_id: bpId }}
+            titlePlaceholder="New checkpoint title…"
+          />
+        )}
       </div>
     );
   }
@@ -50,6 +62,11 @@ export function DrcChecklist({ drcs }: Props) {
                   <span className="drc-item-id">{drc.external_id}</span>
                 )}
                 <span className="drc-item-title">{drc.title}</span>
+                {bpId && (
+                  <span className="drc-item-actions">
+                    <DeleteNodeButton type="drc" id={drc.id} label={drc.title} />
+                  </span>
+                )}
               </div>
               {drc.checkpoint_question && (
                 <ContentBlock
@@ -77,6 +94,14 @@ export function DrcChecklist({ drcs }: Props) {
           );
         })}
       </div>
+      {bpId && (
+        <AddNodeRow
+          type="drc"
+          label="Add DRC"
+          parentFields={{ business_process_id: bpId }}
+          titlePlaceholder="New checkpoint title…"
+        />
+      )}
     </div>
   );
 }

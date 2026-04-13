@@ -6816,3 +6816,124 @@ html.impersonating .auth-shell {
   gap: 10px;
   margin-top: 16px;
 }
+
+/* W4-01: hierarchy CRUD affordances */
+
+.add-node-trigger {
+  background: transparent;
+  color: var(--accent-cyan, #3ecfff);
+  border: 1px dashed rgba(62, 207, 255, 0.4);
+  border-radius: 6px;
+  padding: 6px 12px;
+  margin-top: 8px;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 120ms, border-color 120ms;
+}
+.add-node-trigger:hover {
+  background: rgba(62, 207, 255, 0.08);
+  border-color: rgba(62, 207, 255, 0.7);
+}
+
+.add-node-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 8px 12px;
+  background: rgba(62, 207, 255, 0.05);
+  border: 1px solid rgba(62, 207, 255, 0.25);
+  border-radius: 6px;
+}
+.add-node-input {
+  flex: 1;
+  min-width: 220px;
+  background: var(--bg-darker, #011423);
+  color: var(--fg, #cbe0f0);
+  border: 1px solid rgba(180, 208, 233, 0.2);
+  border-radius: 4px;
+  padding: 6px 10px;
+  font-size: 13px;
+}
+.add-node-input:focus {
+  outline: none;
+  border-color: rgba(62, 207, 255, 0.6);
+}
+.add-node-save,
+.add-node-cancel {
+  background: transparent;
+  border: 1px solid rgba(180, 208, 233, 0.3);
+  color: var(--fg, #cbe0f0);
+  border-radius: 4px;
+  padding: 5px 10px;
+  font-size: 12px;
+  cursor: pointer;
+}
+.add-node-save:not(:disabled):hover {
+  background: rgba(62, 207, 255, 0.15);
+  border-color: rgba(62, 207, 255, 0.6);
+}
+.add-node-save:disabled,
+.add-node-cancel:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.add-node-error {
+  color: #ff7b7b;
+  font-size: 12px;
+  flex-basis: 100%;
+}
+
+.delete-node-trigger {
+  background: transparent;
+  color: rgba(255, 122, 122, 0.7);
+  border: none;
+  font-size: 11px;
+  padding: 2px 8px;
+  cursor: pointer;
+  border-radius: 4px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.delete-node-trigger:hover {
+  background: rgba(255, 122, 122, 0.1);
+  color: rgba(255, 122, 122, 1);
+}
+
+.delete-node-confirm {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--fg-dim, #b4d0e9);
+}
+.delete-node-confirm-yes,
+.delete-node-force {
+  background: rgba(255, 74, 74, 0.15);
+  color: #ff8b8b;
+  border: 1px solid rgba(255, 74, 74, 0.4);
+  border-radius: 4px;
+  padding: 3px 8px;
+  font-size: 11px;
+  cursor: pointer;
+}
+.delete-node-confirm-yes:not(:disabled):hover,
+.delete-node-force:not(:disabled):hover {
+  background: rgba(255, 74, 74, 0.25);
+}
+.delete-node-cancel {
+  background: transparent;
+  color: var(--fg-dim, #b4d0e9);
+  border: 1px solid rgba(180, 208, 233, 0.2);
+  border-radius: 4px;
+  padding: 3px 8px;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.ci-row-actions,
+.drc-item-actions {
+  margin-left: auto;
+}

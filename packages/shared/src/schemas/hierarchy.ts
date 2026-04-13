@@ -15,12 +15,13 @@ export const ValueStreamSchema = z.object({
   updated_at: z.string().datetime(),
 });
 export type ValueStream = z.infer<typeof ValueStreamSchema>;
-export const ValueStreamCreateSchema = ValueStreamSchema.omit({
-  id: true,
-  external_id: true,
-  deleted_at: true,
-  created_at: true,
-  updated_at: true,
+export const ValueStreamCreateSchema = z.object({
+  title: z.string().min(1),
+  description: z.string().nullish(),
+  mission_statement: z.string().nullish(),
+  icon: z.string().nullish(),
+  color: z.string().nullish(),
+  display_order: z.number().int().optional(),
 });
 export const ValueStreamUpdateSchema = ValueStreamCreateSchema.partial();
 
@@ -38,12 +39,12 @@ export const BusinessCapabilitySchema = z.object({
   updated_at: z.string().datetime(),
 });
 export type BusinessCapability = z.infer<typeof BusinessCapabilitySchema>;
-export const BusinessCapabilityCreateSchema = BusinessCapabilitySchema.omit({
-  id: true,
-  external_id: true,
-  deleted_at: true,
-  created_at: true,
-  updated_at: true,
+export const BusinessCapabilityCreateSchema = z.object({
+  value_stream_id: z.string().uuid(),
+  title: z.string().min(1),
+  description: z.string().nullish(),
+  methodology_stage: z.string().nullish(),
+  display_order: z.number().int().optional(),
 });
 export const BusinessCapabilityUpdateSchema =
   BusinessCapabilityCreateSchema.partial();
@@ -72,13 +73,21 @@ export const OperationalCapabilitySchema = z.object({
 export type OperationalCapability = z.infer<
   typeof OperationalCapabilitySchema
 >;
-export const OperationalCapabilityCreateSchema =
-  OperationalCapabilitySchema.omit({
-    id: true,
-    deleted_at: true,
-    created_at: true,
-    updated_at: true,
-  });
+export const OperationalCapabilityCreateSchema = z.object({
+  business_capability_id: z.string().uuid(),
+  parent_oc_id: z.string().uuid().nullish(),
+  title: z.string().min(1),
+  description: z.string().nullish(),
+  heear_v2_name: z.string().nullish(),
+  product_team_name: z.string().nullish(),
+  educause_name: z.string().nullish(),
+  quality_score: z.number().int().min(0).max(100).nullish(),
+  sme_review_status: z
+    .enum(["pending", "in_review", "approved", "rejected"])
+    .nullish(),
+  cpto_crosswalk: z.string().nullish(),
+  display_order: z.number().int().optional(),
+});
 export const OperationalCapabilityUpdateSchema =
   OperationalCapabilityCreateSchema.partial();
 
@@ -103,12 +112,19 @@ export const BusinessProcessSchema = z.object({
   updated_at: z.string().datetime(),
 });
 export type BusinessProcess = z.infer<typeof BusinessProcessSchema>;
-export const BusinessProcessCreateSchema = BusinessProcessSchema.omit({
-  id: true,
-  external_id: true,
-  deleted_at: true,
-  created_at: true,
-  updated_at: true,
+export const BusinessProcessCreateSchema = z.object({
+  operational_capability_id: z.string().uuid(),
+  title: z.string().min(1),
+  description: z.string().nullish(),
+  notes: z.string().nullish(),
+  workflow_steps: z.string().nullish(),
+  screens_objects_summary: z.string().nullish(),
+  group_label: z.string().nullish(),
+  bpmn_source: z.string().nullish(),
+  banner_form_codes: z.string().nullish(),
+  colleague_form_codes: z.string().nullish(),
+  bpmn_status_id: z.string().uuid().nullish(),
+  display_order: z.number().int().optional(),
 });
 export const BusinessProcessUpdateSchema =
   BusinessProcessCreateSchema.partial();
@@ -128,12 +144,13 @@ export const ConfigurationItemSchema = z.object({
   updated_at: z.string().datetime(),
 });
 export type ConfigurationItem = z.infer<typeof ConfigurationItemSchema>;
-export const ConfigurationItemCreateSchema = ConfigurationItemSchema.omit({
-  id: true,
-  external_id: true,
-  deleted_at: true,
-  created_at: true,
-  updated_at: true,
+export const ConfigurationItemCreateSchema = z.object({
+  business_process_id: z.string().uuid(),
+  title: z.string().min(1),
+  config_type_id: z.string().uuid().nullish(),
+  configuration_object: z.string().nullish(),
+  notes: z.string().nullish(),
+  display_order: z.number().int().optional(),
 });
 export const ConfigurationItemUpdateSchema =
   ConfigurationItemCreateSchema.partial();
@@ -156,13 +173,15 @@ export const DeliveryReadinessCheckpointSchema = z.object({
 export type DeliveryReadinessCheckpoint = z.infer<
   typeof DeliveryReadinessCheckpointSchema
 >;
-export const DeliveryReadinessCheckpointCreateSchema =
-  DeliveryReadinessCheckpointSchema.omit({
-    id: true,
-    deleted_at: true,
-    created_at: true,
-    updated_at: true,
-  });
+export const DeliveryReadinessCheckpointCreateSchema = z.object({
+  business_process_id: z.string().uuid(),
+  title: z.string().min(1),
+  checkpoint_question: z.string().nullish(),
+  remediation_hint: z.string().nullish(),
+  product_scope: z.string().nullish(),
+  area: z.string().nullish(),
+  display_order: z.number().int().optional(),
+});
 export const DeliveryReadinessCheckpointUpdateSchema =
   DeliveryReadinessCheckpointCreateSchema.partial();
 
@@ -180,12 +199,12 @@ export const ScreenObjectSchema = z.object({
   updated_at: z.string().datetime(),
 });
 export type ScreenObject = z.infer<typeof ScreenObjectSchema>;
-export const ScreenObjectCreateSchema = ScreenObjectSchema.omit({
-  id: true,
-  external_id: true,
-  deleted_at: true,
-  created_at: true,
-  updated_at: true,
+export const ScreenObjectCreateSchema = z.object({
+  business_process_id: z.string().uuid(),
+  screen_name: z.string().min(1),
+  primary_user_actions: z.array(z.string()).optional(),
+  key_objects_displayed: z.array(z.string()).optional(),
+  display_order: z.number().int().optional(),
 });
 export const ScreenObjectUpdateSchema = ScreenObjectCreateSchema.partial();
 
@@ -207,12 +226,14 @@ export const IntegrationPointSchema = z.object({
   updated_at: z.string().datetime(),
 });
 export type IntegrationPoint = z.infer<typeof IntegrationPointSchema>;
-export const IntegrationPointCreateSchema = IntegrationPointSchema.omit({
-  id: true,
-  external_id: true,
-  deleted_at: true,
-  created_at: true,
-  updated_at: true,
+export const IntegrationPointCreateSchema = z.object({
+  business_process_id: z.string().uuid(),
+  title: z.string().min(1),
+  source_system: z.string().nullish(),
+  target_system: z.string().nullish(),
+  direction: z.enum(["inbound", "outbound", "bidirectional"]).nullish(),
+  method: z.string().nullish(),
+  display_order: z.number().int().optional(),
 });
 export const IntegrationPointUpdateSchema =
   IntegrationPointCreateSchema.partial();

@@ -1,8 +1,12 @@
 import type { CiWithReviews } from "../lib/hooks";
 import { ContentBlock } from "./ContentBlock";
+import { AddNodeRow } from "./AddNodeRow";
+import { DeleteNodeButton } from "./DeleteNodeButton";
 
 interface Props {
   cis: CiWithReviews[];
+  /** When provided, renders the "+ Add CI" affordance and per-row Delete. */
+  bpId?: string;
 }
 
 function getAggState(reviews: CiWithReviews["reviews"]): string {
@@ -11,7 +15,7 @@ function getAggState(reviews: CiWithReviews["reviews"]): string {
   return "unreviewed";
 }
 
-export function ConfigItemsTable({ cis }: Props) {
+export function ConfigItemsTable({ cis, bpId }: Props) {
   if (cis.length === 0) {
     return (
       <div className="doc-section">
@@ -20,6 +24,14 @@ export function ConfigItemsTable({ cis }: Props) {
           <span className="doc-section-count">0</span>
         </div>
         <div className="tab-placeholder">No configuration items.</div>
+        {bpId && (
+          <AddNodeRow
+            type="ci"
+            label="Add CI"
+            parentFields={{ business_process_id: bpId }}
+            titlePlaceholder="New configuration item title…"
+          />
+        )}
       </div>
     );
   }
@@ -46,6 +58,11 @@ export function ConfigItemsTable({ cis }: Props) {
                 {ci.external_id && (
                   <span className="ci-row-id">{ci.external_id}</span>
                 )}
+                {bpId && (
+                  <span className="ci-row-actions">
+                    <DeleteNodeButton type="ci" id={ci.id} label={ci.title} />
+                  </span>
+                )}
               </div>
               {ci.configuration_object && (
                 <ContentBlock
@@ -71,6 +88,14 @@ export function ConfigItemsTable({ cis }: Props) {
           );
         })}
       </div>
+      {bpId && (
+        <AddNodeRow
+          type="ci"
+          label="Add CI"
+          parentFields={{ business_process_id: bpId }}
+          titlePlaceholder="New configuration item title…"
+        />
+      )}
     </div>
   );
 }

@@ -1,6 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { healthRoutes } from "./health.js";
 import { hierarchyRoutes } from "./hierarchy.js";
+import { hierarchyCrudRoutes } from "./hierarchy-crud.js";
 import { reviewRoutes } from "./review.js";
 import { authRoutes } from "./auth.js";
 import { contentRoutes } from "./content.js";
@@ -19,6 +20,7 @@ import { assignmentsRoutes } from "./assignments.js";
 export async function registerRoutes(app: FastifyInstance): Promise<void> {
   await app.register(healthRoutes, { prefix: "/api" });
   await app.register(hierarchyRoutes, { prefix: "/api" });
+  await app.register(hierarchyCrudRoutes, { prefix: "/api" });
   await app.register(reviewRoutes, { prefix: "/api" });
   await app.register(authRoutes, { prefix: "/api" });
   await app.register(contentRoutes, { prefix: "/api" });

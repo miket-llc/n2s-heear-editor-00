@@ -1590,3 +1590,102 @@ export function useDeleteAssignment() {
     },
   });
 }
+
+// --- W4-01: Hierarchy CRUD ---
+//
+// Type alias mirrors apps/api/src/routes/hierarchy-crud.ts. Routes accept
+// ?force=true on delete to cascade soft-delete through children when the
+// 409 precheck fires.
+export type HierarchyTypeAlias =
+  | "vs"
+  | "bc"
+  | "oc"
+  | "bp"
+  | "ci"
+  | "drc"
+  | "so"
+  | "ip";
+
+interface HierarchyCreateResult {
+  entity: { id: string; [key: string]: unknown };
+}
+
+interface HierarchyDeleteResult {
+  entity: { id: string; [key: string]: unknown };
+  cascaded: number;
+  orphaned_assignment_id: string | null;
+}
+
+function invalidateHierarchyCaches(
+  queryClient: ReturnType<typeof useQueryClient>,
+): void {
+  void queryClient.invalidateQueries({ queryKey: ["hierarchy"] });
+  void queryClient.invalidateQueries({ queryKey: ["oc"] });
+  void queryClient.invalidateQueries({ queryKey: ["bp"] });
+  void queryClient.invalidateQueries({ queryKey: ["review"] });
+  void queryClient.invalidateQueries({ queryKey: ["quality"] });
+}
+
+export function useCreateNode() {
+  const queryClient = useQueryClient();
+  return useMutation<
+    HierarchyCreateResult,
+    Error,
+    { type: HierarchyTypeAlias; fields: Record<string, unknown> }
+  >({
+    mutationFn: ({ type, fields }) =>
+      apiFetch(`/hierarchy/${type}`, {
+        method: "POST",
+        body: JSON.stringify(fields),
+      }),
+    onSuccess: () => invalidateHierarchyCaches(queryClient),
+  });
+}
+
+export function useDeleteNode() {
+  const queryClient = useQueryClient();
+  return useMutation<
+    HierarchyDeleteResult,
+    Error,
+    { type: HierarchyTypeAlias; id: string; force?: boolean }
+  >({
+    mutationFn: ({ type, id, force }) => {
+      const qs = force ? "?force=true" : "";
+      return apiFetch(`/hierarchy/${type}/${id}${qs}`, { method: "DELETE" });
+    },
+    onSuccess: () => invalidateHierarchyCaches(queryClient),
+  });
+}
+
+/**
+ * Move a node along its primary parent axis (BP→OC, OC→BC, BC→VS, leaf→BP).
+ * OC nesting (parent_oc_id) lives behind a separate route — `oc-parent` —
+ * and is not exposed here yet (W4-01b ceiling).
+ */
+export function useReparentNode() {
+  const queryClient = useQueryClient();
+  return useMutation<
+    HierarchyCreateResult,
+    Error,
+    {
+      type: HierarchyTypeAlias;
+      id: string;
+      // Pointer field: e.g. { operational_capability_id } for BP,
+      // { value_stream_id } for BC, { business_process_id } for leaves.
+      newParent: Record<string, string>;
+    }
+  >({
+    mutationFn: ({ type, id, newParent }) => {
+      // OC has two reparent endpoints — only the BC-axis one is wired here.
+      const path =
+        type === "oc"
+          ? `/hierarchy/oc/${id}/bc-parent`
+          : `/hierarchy/${type}/${id}/parent`;
+      return apiFetch(path, {
+        method: "PUT",
+        body: JSON.stringify(newParent),
+      });
+    },
+    onSuccess: () => invalidateHierarchyCaches(queryClient),
+  });
+}
