@@ -7,6 +7,19 @@ export interface SelectedNode {
   id: string;
 }
 
+/**
+ * R-05 — Focused field in the Review Workspace. The workspace's keyboard
+ * handler reads this to know which field `c`/`f`/`u`/`r` act on; the
+ * ContentBlock reads it to render the focus ring. A single source of truth
+ * keeps the click path and the keyboard path aligned.
+ */
+export interface ReviewCursor {
+  entity_type: "business_process" | "configuration_item" | "delivery_readiness_checkpoint";
+  entity_id: string;
+  field_name: string;
+  bp_id: string;
+}
+
 interface AppState {
   // R-02: user lives in TanStack Query (`useCurrentUser`), not here. Avoids
   // a stale duplicate when impersonation flips identity mid-session.
@@ -27,6 +40,10 @@ interface AppState {
 
   navigatorWidth: number;
   setNavigatorWidth: (width: number) => void;
+
+  // R-05 — Review Workspace focused-field cursor
+  reviewCursor: ReviewCursor | null;
+  setReviewCursor: (cursor: ReviewCursor | null) => void;
 
   theme: "dark" | "light";
   toggleTheme: () => void;
@@ -71,6 +88,9 @@ export const useAppStore = create<AppState>((set) => ({
 
   navigatorWidth: 300,
   setNavigatorWidth: (width) => set({ navigatorWidth: width }),
+
+  reviewCursor: null,
+  setReviewCursor: (cursor) => set({ reviewCursor: cursor }),
 
   theme: getInitialTheme(),
   toggleTheme: () =>

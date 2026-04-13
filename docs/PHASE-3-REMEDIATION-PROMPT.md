@@ -300,26 +300,251 @@ matches reality.
 
 ### Review mode rebuild
 
-**R-05. Review mode is distinct from Explore**
-- Delete the `showNavigator = explore || review` shortcut in
-  `AppLayout.tsx`.
-- New `ReviewWorkspace` component renders for `activeMode === "review"`:
-  - **Left pane:** assigned-to-me queue, grouped by assignment status
-    (not by VS/BC). Pulls from `GET /api/assignments/me`.
-  - **Center pane:** active OC doc panel with a persistent review toolbar
-    (bless all in field, flag field, jump to next unreviewed field,
-    mark assignment complete).
-  - **Right pane:** field-level review history (who blessed what, when,
-    notes). Pulls from a new `GET /api/review/history?entity_id=`.
-- The Navigator with VS/BC/OC tree remains in Explore mode only.
+**R-05. The Review Cockpit** *(reframed 2026-04-10 post-R-04; the prescriptive ReviewWorkspace pane spec below is archived — read the outcome brief instead)*
 
-**R-06. Field-level bless/reject with identity**
-- Every `content_reviews` insert records the real `reviewer_id` from
+R-04 built the control tower. R-05 is the cockpit. Every OC routed
+through the admin UI is a promise to a domain expert that they can
+actually DO the work. R-05 is where that promise gets paid. This is the
+screen where an SME spends four hours on a Saturday morning blessing or
+flagging AI-drafted content for the Active Playbook. If it is clumsy,
+the whole program stalls — you can route 870 assignments through R-04
+and still lose the year because the reviewer cannot move fast enough
+through the content.
+
+**The brief is three questions. If the answer to all three is yes by the
+time the PR lands, R-05 ships.**
+
+1. **Keyboard velocity.** Can a reviewer with muscle memory move through
+   an assigned OC without touching the mouse — bless, flag, skip, jump
+   to the next unreviewed field, finish, next assignment? A domain
+   expert on their third Saturday morning should feel like they are in
+   an IDE, not a CRUD form. Think Superhuman, not Jira.
+
+2. **Context density.** When a reviewer is deciding whether to bless a
+   field, can they see everything they need in one glance — the AI
+   draft, the lineage references (HEEAR 2.0 name, Product Team name,
+   EDUCAUSE name), the parent OC's intent, the surrounding BPs — without
+   modal-hopping, back-button clicks, or losing their place in the
+   queue? Information architecture is the feature.
+
+3. **Confidence on click.** When a reviewer blesses a field, they are
+   committing knowledge that will flow into live consulting engagements
+   next week. Does the UI make that weight feel justified? No dread, no
+   second-guessing, no "wait, did I just break the playbook" ambiguity.
+   The reviewer should know what they just committed and why it was the
+   right call.
+
+**The Friday-afternoon test.** A domain expert sits down at 2pm with 15
+OCs of AI-drafted content assigned to them and a cup of coffee. By 6pm
+the queue is empty, nothing is half-blessed, nothing is broken, and they
+close the laptop without filing a ticket. How you get them there is
+yours.
+
+**Floor and ceiling.** The floor is a review surface distinct from
+Explore that lets a reviewer work through their assigned queue
+field-by-field. The ceiling is Superhuman-for-HEEAR — the reviewer moves
+at the speed of thought. Pick your altitude inside the sprint window and
+escape-hatch anything you cannot finish cleanly to R-05b. If the ceiling
+is out of reach, ship the floor honestly and tell me what you saw.
+
+**Hard constraints (load-bearing; do not negotiate without coming back
+to me):**
+
+- **R-03 contract is frozen.** Every bless/flag mutation carries the
+  real `reviewer_id` from `request.user`. The auth plugin's
+  read-only-while-impersonating guard is load-bearing — an admin acting
+  as a reviewer can see the cockpit but cannot mutate, and the UI must
+  reflect that state without surprising them.
+- **`GET /api/assignments/me` is the queue source.** Pull from it; do
+  not build a parallel query path. The 5 assignment hooks from R-04
+  already invalidate `["review", "queue"]` so reroutes from the admin
+  page show up for free.
+- **`/api/review/*` is the mutation surface.** R-06 lands after R-05 and
+  owns the field-level bless/reject identity trail plus the review
+  history read endpoint. Do not conflate scopes. If R-05 needs a history
+  surface to prove out context density, stub it against what exists, or
+  flag the gap in discovery and I will adjust R-06's shape.
+- **Cut the `showNavigator = explore || review` shortcut in this wave.**
+  Review mode is not a cosmetic rename of Explore; it is a different
+  surface. R-09 owns broader dead-code cleanup, but this one cut belongs
+  in R-05 because the review workspace is moving in on top of it. Cut
+  it cleanly, no dangling imports.
+
+**What I am NOT telling you:**
+
+- Which files to create, rename, or delete
+- Which component names or directory structure to use
+- Which keyboard shortcuts to bind (or whether keyboard bindings need a
+  command palette, an overlay, a help drawer, or nothing at all)
+- Whether to use a split pane, a sidebar, a stacked layout, a focused
+  single-pane mode with a summoned inspector, or something I have not
+  thought of
+- Which state library to reach for, or whether one new dependency is
+  worth adding for the tempo the cockpit needs
+- How any of it should look, feel, or animate
+- Whether a right pane even exists
+
+Those decisions are yours. R-04 proved the team ships higher-quality
+calls on details than the PM can spec. Do it again.
+
+**Tempo.**
+
+- **Discovery report first.** Name the vision gaps in this brief, ask
+  the questions you need answered, flag anything you want to push back
+  on. I will answer every question in the next turn. R-04 closed two
+  latent gaps in my brief during discovery (RequireAdmin impersonation
+  path, optimistic-rollback wiring). Do it again if the brief earns it.
+- **One commit.** Conventional message. Single branch. PR with a
+  five-minute walkthrough that demonstrates each of the three cockpit
+  questions against a reviewer-impersonated session. If the admin
+  acting-as-reviewer state surfaces a UX edge the brief did not
+  anticipate, name it in the PR body.
+- **You have full license to tell me I am wrong.**
+
+**What you will tell me when it ships:** "A reviewer can clear 15 OCs in
+a focused session without reaching for the mouse, without losing their
+place, and without wondering whether they just broke something. Here is
+the five-minute walkthrough."
+
+Go.
+
+---
+
+*Archived original R-05 spec (superseded by the cockpit brief above —
+kept for audit trail only; do not implement directly):*
+
+- *Delete the `showNavigator = explore || review` shortcut in
+  `AppLayout.tsx`.*
+- *New `ReviewWorkspace` component renders for `activeMode === "review"`:
+  left pane assigned-to-me queue grouped by status pulling from
+  `GET /api/assignments/me`; center pane active OC doc panel with a
+  persistent review toolbar (bless all in field, flag field, jump to
+  next unreviewed field, mark assignment complete); right pane
+  field-level review history pulling from a new
+  `GET /api/review/history?entity_id=`.*
+- *The Navigator with VS/BC/OC tree remains in Explore mode only.*
+
+**R-06. The Identity Trail** *(reframed 2026-04-10 post-R-05; the prescriptive bullets below are archived — read the outcome brief instead)*
+
+R-05's Review Workspace moves a reviewer through a field-by-field
+queue at keyboard speed. R-06 makes sure every click they make leaves
+a truthful, attributable, queryable trail. When a consultant on a
+live Ellucian implementation asks "who blessed this CI's description
+and when," there must be exactly one answer — the real reviewer's
+identity, not the impersonating admin, not a client-forged payload,
+not an ambiguous "the system" row.
+
+**The brief is three outcomes. If the answer to all three is yes by
+the time the PR lands, R-06 ships.**
+
+1. **Identity integrity.** Every bless, flag, unflag, and flag-resolve
+   mutation is tied to the server's notion of who is asking, full
+   stop. No route, service, or repository may trust a client-supplied
+   `reviewer_id`. An admin impersonating a reviewer cannot mutate —
+   the refusal is enforced at the server, not just at R-05's shortcut
+   gate. Every row in `content_reviews` and every `flag_note` carries
+   the real authenticated reviewer id.
+
+2. **Queryable history.** A reviewer looking at a field can see who
+   last touched it, when, and what note was left, with the display
+   name surfaced — not a raw UUID. R-05 deferred its right-pane
+   history to this wave and shipped a placeholder; R-06 lights it up.
+   The shape of the response is yours to decide, but the contract is:
+   given an entity id, a reviewer can answer "who blessed this, when,
+   and why" without leaving their keyboard flow.
+
+3. **Audit-grade consistency.** The `audit_log` row for a bless and
+   the `content_reviews` row for the same bless tell the same story.
+   If the two ever diverge, something is broken. The identity trail
+   should be reconstructible from either table alone, and identical
+   when cross-checked.
+
+**The Friday-afternoon test.** A compliance-minded consultant asks
+"Dr. Rodriguez blessed CI-1234's description at 2:17pm on April 12 —
+show me the proof, and show me she wasn't impersonated." You can
+answer in one query, the answer is unambiguous, and no one doubts it.
+
+**Floor and ceiling.** The floor is a service-layer guard on every
+review mutation that refuses client-supplied reviewer ids and refuses
+mutations from impersonated sessions, plus a history read endpoint
+that joins display names, plus R-05's right-pane placeholder hydrated
+with real data. The ceiling is a field-level timeline a reviewer can
+scrub without breaking their keyboard flow — each entry attributed,
+timestamped, and navigable. Pick your altitude inside the sprint
+window and escape-hatch anything you cannot finish cleanly to R-06b.
+
+**Hard constraints (load-bearing; do not negotiate without coming
+back to me):**
+
+- **R-03 contract is frozen.** The auth plugin's `request.user` is
+  the identity source of truth. No code path may derive a reviewer
+  id from anywhere else. The read-only-while-impersonating guard
+  already exists at the shortcut layer in R-05; R-06 enforces it at
+  the service layer too. Belt and braces.
+- **R-05's consumers do not break.** The three review mutation hooks
+  ship with TanStack `onMutate` cache patch + rollback. Any schema
+  change to `content_reviews` that alters the shape those hooks
+  consume needs to come back to me first. Additive changes are fine;
+  renames are not. The `use-reviewable-fields` selector and the
+  `ContentBlock` single-source-of-truth contract from R-05 also
+  stand — do not reintroduce a local shadow to work around a
+  history-fetch race.
+- **R-07 is the verification wave, not this one.** R-06 delivers the
+  system; R-07 writes the disjoint-assignment integration tests that
+  prove it (two reviewers, forbidden cross-blessing, queue
+  scoping, admin escape hatch). Service-layer unit tests are fine
+  and expected here; the full HTTP-level integration suite is R-07's
+  scope. Do not absorb it.
+- **Audit log is already capturing mutations.** R-01 wired this up.
+  R-06 must not bypass or shadow the existing audit pipeline — the
+  goal is consistency with it, not a parallel track.
+
+**What I am NOT telling you:**
+
+- Where the service-layer guard lives or what function signature it
+  takes
+- Whether the history endpoint returns flat rows, grouped by entity,
+  or a timeline projection
+- Whether "display name" is full name, first name, email-derived, or
+  role-qualified — pick what makes the R-05 right pane read cleanly
+- Pagination strategy or whether the endpoint needs one yet
+- Whether flag notes carry a separate history row or piggyback the
+  `content_reviews` row
+- How R-05's placeholder right pane renders the new data, or which
+  keyboard affordance (if any) navigates the history entries
+
+**Tempo.**
+
+- Discovery report first. Walk the R-05 consumer list and confirm
+  the schema shape you need is additive. Name any gap in this brief.
+  Ask the questions. Flag pushback. I will answer in the next turn.
+- One commit. Conventional message. Single branch. PR with a
+  walkthrough that demonstrates each of the three outcomes: (a) a
+  forged `reviewer_id` payload is refused at the service layer, (b)
+  an impersonating admin cannot mutate even if they bypass the UI
+  gate, (c) the R-05 right pane shows real attributed history.
+- You have full license to push back. R-05 corrected me on
+  "cockpit." R-04 corrected me twice. If this brief has a latent
+  gap, surface it in discovery.
+
+**What you will tell me when it ships:** "Every bless and flag in
+the system is tied to a real, authenticated reviewer. The R-05 right
+pane is live. A compliance audit can reconstruct the identity trail
+from either table and get the same answer. Here is the walkthrough."
+
+Go.
+
+---
+
+*Archived original R-06 spec (superseded by the identity-trail brief
+above — kept for audit trail only; do not implement directly):*
+
+- *Every `content_reviews` insert records the real `reviewer_id` from
   `request.user`. Verify at the service layer — no route may pass a
-  client-supplied reviewer id.
-- Review history endpoint returns reviewer display name joined from
-  `users`.
-- `flag_note` writes capture the reviewer id too.
+  client-supplied reviewer id.*
+- *Review history endpoint returns reviewer display name joined from
+  `users`.*
+- *`flag_note` writes capture the reviewer id too.*
 
 **R-07. Review mode acceptance test**
 - Integration test in `apps/api/src/routes/review.integration.test.ts`:
@@ -733,3 +958,145 @@ infra-fix PR.
 - The undo-toast pattern is scoped to `AssignmentsPage` only (page-level
   state, no global store). If a future page needs a similar affordance,
   generalize to a context provider then. Don't pre-extract.
+
+### 2026-04-10 — R-05 brief reframed (Review Cockpit)
+
+The original R-05 subsection prescribed a `ReviewWorkspace` component
+with left queue / center doc / right history pane, an explicit toolbar
+action list, and a new `GET /api/review/history` read endpoint that
+belongs to R-06's scope. That is the same failure mode Mike flagged
+twice during R-04: implementation decisions masquerading as a brief,
+and scope bleed across waves.
+
+R-05 is now framed around three outcome questions — keyboard velocity,
+context density, confidence on click — with the Friday-afternoon test
+as the acceptance frame ("15 OCs cleared in a focused session, no
+mouse, no lost place, no dread"). The floor is a review surface
+distinct from Explore; the ceiling is Superhuman-for-HEEAR. The four
+hard constraints (R-03 contract frozen, `/api/assignments/me` as the
+queue source, `/api/review/*` as the mutation surface with R-06 owning
+the history endpoint, and the `showNavigator = explore || review` cut
+landing in this wave) are preserved verbatim. Everything prescriptive
+— component names, pane layout, toolbar action list, state library,
+keyboard shortcut choices — is stripped.
+
+The original spec is archived inline directly under the reframed
+brief so the team has an audit trail and can see what was deliberately
+let go. Do not implement the archived version. Discovery report comes
+first; questions get answered in the next turn; then green-light.
+
+No code changes. Prompt-only edit.
+
+### 2026-04-10 — R-05 closed (Review Workspace)
+
+**R-05 landed.** Review mode is now a distinct surface. The
+`showNavigator = explore || review` shortcut in `AppLayout.tsx` is
+gone; a new `ReviewWorkspace` root mounts for `activeMode === "review"`
+and the Explore Navigator is untouched. The three outcome questions
+from the reframed brief all shipped:
+
+1. **Keyboard velocity** — `j`/`k` walk unreviewed BP + CI + DRC fields
+   (Shift variants include confirmed), `c`/`f`/`u`/`r` mutate the
+   focused field, `n`/`p` jump OC, `d` marks the assignment complete at
+   100%, `?` opens help, `Esc` closes. Shortcuts pause on text inputs
+   and are gated off while the viewer is impersonating — the R-03
+   read-only-while-impersonating guard is honored at the shortcut
+   layer, not just at the mutation layer. Cursor auto-seeds on OC load
+   via a new `use-reviewable-fields` selector and auto-expands the
+   owning BP; the focused field gets a ring for orientation.
+2. **Context density (floor)** — Sticky workspace bar with live
+   progress, current field, and shortcut legend. A distinct queue pane
+   merges `/api/review/queue` + `/api/assignments/me` so reviewers see
+   "started Xh ago" cards inline with their load. Right-pane review
+   history deliberately deferred to R-06 (R-06 owns the endpoint; the
+   team did not scope-bleed). Command palette, field-level diff, bulk
+   confirm, and touch support escape-hatched to R-05b.
+3. **Confidence on click** — Three review mutation hooks rewritten
+   with TanStack `onMutate` cache patch + rollback. `ContentBlock`
+   dropped its `localState` shadow so click and keyboard paths share
+   one source of truth. First bless in a `not_started` assignment
+   auto-transitions to `in_progress`. Mark-done CTA surfaces at 100%
+   + zero flagged. Transient success toast + inline flag modal close
+   the feedback loop.
+
+**What didn't ship (deliberate, deferred):**
+- Right-pane review history → R-06 (endpoint belongs to R-06's scope)
+- Command palette, field-level diff, bulk confirm, touch support →
+  R-05b
+- Legacy `QueueNavigator` and `Navigator` dead-code deletion → R-09
+  (R-05 leaves them in place unused; R-09 does the cleanup sweep)
+
+**Numbers:**
+- 142 tests green (114 api + 28 web, up from 124 at R-04 close). `tsc
+  -b` clean. Zero new lint errors from R-05 files. The 65 pre-existing
+  `no-non-null-assertion` errors are unchanged and remain R-09b's
+  burn-in target.
+- Walkthrough script: `make dev`, sign in as Janet, navigate to
+  `/queue/<ocId>`, press `j c f ?` in that order, then impersonate
+  Janet as admin and confirm the read-only badge + shortcut gate.
+
+**Terminology correction — accepted.** The reframed R-05 brief used
+"the Review Cockpit" as a rhetorical frame. The dev team correctly
+refused to use "cockpit" in any component name, file, or user copy
+because in the product stack "the cockpit" already means the
+downstream N2S Active Playbook, and the HEEAR editor is being renamed
+to **Capability Guides** — it is an *input* to the cockpit, not the
+cockpit itself. Everything shipped in R-05 is "Review Workspace." PM
+note logged; future briefs will not reuse "cockpit" as a branding
+term. This is the kind of pushback the outcome-owned brief pattern is
+supposed to surface — working as intended.
+
+**Carry-forwards for R-06..R-10:**
+- **R-06 owns the review history endpoint.** The reviewer-id trail on
+  every bless/flag mutation is already recorded via the R-03
+  `request.user` plumbing; R-06 adds the read surface and the display
+  join. R-05's right pane is a placeholder until R-06 lights up the
+  data.
+- **`use-reviewable-fields` is the canonical reviewable-fields
+  selector.** Any future surface that needs "what can be blessed on
+  this OC" should consume it rather than reimplement the walk.
+- **ContentBlock is the single source of truth for review state.** Do
+  not reintroduce a local shadow. The TanStack `onMutate` + rollback
+  pattern is the contract; click and keyboard paths both honor it.
+- **Shortcut layer respects impersonation.** R-06's bless/reject
+  identity trail should not need to re-implement this gate — it is in
+  the shortcut handler, not the mutation handler. R-06 still enforces
+  at the service layer (belt and braces).
+- **Legacy `QueueNavigator` / `Navigator` dead code stays on disk for
+  R-09's cleanup sweep.** Do not delete it in R-06 or R-07.
+
+### 2026-04-10 — R-06 brief reframed (Identity Trail)
+
+The original R-06 subsection was three prescriptive bullets —
+service-layer verification, a `users` join for display names, and
+reviewer-id capture on `flag_note` writes. Accurate on the mechanics
+but silent on the *why*, and it conflated R-06's delivery with R-07's
+verification (the "verify at the service layer" phrasing could be
+read either way). Same reframe pattern as R-05: three outcomes,
+floor/ceiling, four hard constraints, prescriptive mechanics stripped,
+original archived inline.
+
+R-06 is now framed around identity integrity (every mutation tied to
+`request.user`, impersonation refused at the server, not just at the
+R-05 shortcut gate), queryable history (the R-05 right-pane
+placeholder hydrated with real attributed data), and audit-grade
+consistency (`audit_log` and `content_reviews` tell the same story
+from either side). Friday-afternoon test: a compliance-minded
+consultant reconstructs "who blessed CI-1234 at 2:17pm" in one query
+and no one doubts the answer.
+
+Hard constraints pinned: R-03 contract frozen, R-05 consumer hooks
+not broken (additive schema only), R-07 verification scope protected
+(service-layer unit tests fine, HTTP-level integration suite is
+R-07's), audit log pipeline not bypassed.
+
+The identity-trail brief explicitly scopes R-05's single-source-of-
+truth `ContentBlock` contract and the `use-reviewable-fields`
+selector forward so R-06 cannot unintentionally reintroduce a local
+shadow while solving a history-fetch race. This is the kind of
+carry-forward a reframe surfaces that three prescriptive bullets
+would have missed.
+
+No code changes. Prompt-only edit. Team is unblocked to open
+discovery on R-06 as soon as the R-04 branch pushes and R-05 lands
+on top.

@@ -43,6 +43,10 @@ export function App() {
       <Route element={<RequireAuth />}>
         <Route path="/" element={<Navigate to="/queue" replace />} />
         <Route path="/queue" element={<AppLayout />} />
+        {/* R-05 — Review Workspace nested OC state. The AppLayout
+            branches on activeMode === "review" and mounts
+            ReviewWorkspace, which reads :ocId via useParams. */}
+        <Route path="/queue/:ocId" element={<AppLayout />} />
         <Route path="/oc/:id" element={<AppLayout />} />
         <Route path="/import" element={<ImportPage />} />
         <Route path="/export" element={<ExportPage />} />

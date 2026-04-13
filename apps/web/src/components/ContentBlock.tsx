@@ -11,6 +11,12 @@ interface Props {
   content: string;
   review: ContentReview | null;
   onContentSaved?: (fieldName: string, newValue: string) => void;
+  /**
+   * R-05 — When true the Review Workspace cursor is on this field.
+   * Renders a focus ring; scrolls into view on entry. Explore mode
+   * never passes this prop so default behavior is unchanged.
+   */
+  isFocused?: boolean;
 }
 
 export function ContentBlock({
@@ -21,16 +27,23 @@ export function ContentBlock({
   content,
   review,
   onContentSaved,
+  isFocused = false,
 }: Props) {
-  // Optimistic local state — updates instantly, syncs from server on refetch
-  const [localState, setLocalState] = useState<"unreviewed" | "confirmed" | "flagged">(
-    review?.state ?? "unreviewed",
-  );
-  const [localFlagNote, setLocalFlagNote] = useState<string | null>(review?.flag_note ?? null);
+  // R-05: review state is read directly from the joined `review` prop.
+  // Optimistic updates live inside the mutation hooks (they patch the
+  // `["oc", id]` cache on `onMutate`), so by the time this component
+  // re-renders the prop already reflects the intended next state and
+  // a local shadow would drift. Dropping state also removes the
+  // need for ContentBlock to handle rollback on error — the hook's
+  // snapshot/restore pair owns that.
+  const state: "unreviewed" | "confirmed" | "flagged" = review?.state ?? "unreviewed";
+  const flagNote: string | null = review?.flag_note ?? null;
+
   const [showFlagInput, setShowFlagInput] = useState(false);
   const [flagNoteInput, setFlagNoteInput] = useState("");
   const [error, setError] = useState<string | null>(null);
   const { data: user } = useCurrentUser();
+  const blockRef = useRef<HTMLDivElement>(null);
 
   // Editing state
   const [isEditing, setIsEditing] = useState(false);
@@ -41,12 +54,6 @@ export function ContentBlock({
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const debounceRef = useRef<ReturnType<typeof setTimeout>>();
 
-  // Sync from server when review prop changes (after refetch)
-  useEffect(() => {
-    setLocalState(review?.state ?? "unreviewed");
-    setLocalFlagNote(review?.flag_note ?? null);
-  }, [review?.state, review?.flag_note]);
-
   // Sync content from server
   useEffect(() => {
     setLocalContent(content);
@@ -54,6 +61,19 @@ export function ContentBlock({
       setEditValue(content);
     }
   }, [content, isEditing]);
+
+  // R-05: when the cursor enters this field, scroll it into view so
+  // the reviewer's eye is always where their keyboard is. `block: center`
+  // avoids the "jumped to the top of a long BP" jank. Guarded by a
+  // typeof check because jsdom (and some older embedded browsers)
+  // don't implement Element.scrollIntoView.
+  useEffect(() => {
+    if (!isFocused) return;
+    const el = blockRef.current;
+    if (el && typeof el.scrollIntoView === "function") {
+      el.scrollIntoView({ block: "center", behavior: "smooth" });
+    }
+  }, [isFocused]);
 
   // Clear error after 3 seconds
   useEffect(() => {
@@ -98,69 +118,42 @@ export function ContentBlock({
   const resolveFlag = useResolveFlag();
   const updateContent = useUpdateContent();
 
+  // R-05: the mutation hooks own optimistic patch + rollback. These
+  // handlers fire the mutation and surface the error message; no
+  // client-side state shadow to babysit.
   const handleConfirm = () => {
-    setLocalState("confirmed");
     setError(null);
     setReviewState.mutate(
       { entity_type: entityType, entity_id: entityId, field_name: fieldName, state: "confirmed" },
-      {
-        onError: (e) => {
-          setLocalState(review?.state ?? "unreviewed");
-          setError(e.message);
-        },
-      },
+      { onError: (e) => setError(e.message) },
     );
   };
 
   const handleUnmark = () => {
-    setLocalState("unreviewed");
     setError(null);
     setReviewState.mutate(
       { entity_type: entityType, entity_id: entityId, field_name: fieldName, state: "unreviewed" },
-      {
-        onError: (e) => {
-          setLocalState(review?.state ?? "confirmed");
-          setError(e.message);
-        },
-      },
+      { onError: (e) => setError(e.message) },
     );
   };
 
   const handleFlag = () => {
     if (!flagNoteInput.trim()) return;
-    setLocalState("flagged");
-    setLocalFlagNote(flagNoteInput);
-    setShowFlagInput(false);
-    setError(null);
     const note = flagNoteInput;
+    setShowFlagInput(false);
     setFlagNoteInput("");
+    setError(null);
     flagContent.mutate(
       { entity_type: entityType, entity_id: entityId, field_name: fieldName, flag_note: note },
-      {
-        onError: (e) => {
-          setLocalState(review?.state ?? "unreviewed");
-          setLocalFlagNote(review?.flag_note ?? null);
-          setError(e.message);
-        },
-      },
+      { onError: (e) => setError(e.message) },
     );
   };
 
   const handleResolve = () => {
-    const prevState = localState;
-    const prevNote = localFlagNote;
-    setLocalState("unreviewed");
-    setLocalFlagNote(null);
     setError(null);
     resolveFlag.mutate(
       { entity_type: entityType, entity_id: entityId, field_name: fieldName },
-      {
-        onError: (e) => {
-          setLocalState(prevState);
-          setLocalFlagNote(prevNote);
-          setError(e.message);
-        },
-      },
+      { onError: (e) => setError(e.message) },
     );
   };
 
@@ -180,15 +173,9 @@ export function ContentBlock({
 
     // Optimistic update
     const prevContent = localContent;
-    const prevState = localState;
     setLocalContent(trimmed);
     setIsEditing(false);
     setSaveStatus("saving");
-
-    // If was confirmed, reset to unreviewed immediately
-    if (localState === "confirmed") {
-      setLocalState("unreviewed");
-    }
 
     updateContent.mutate(
       { entityType, entityId, fields: { [fieldName]: trimmed } },
@@ -201,13 +188,12 @@ export function ContentBlock({
           // Rollback
           setLocalContent(prevContent);
           setEditValue(prevContent);
-          setLocalState(prevState);
           setSaveStatus("idle");
           setError(e.message);
         },
       },
     );
-  }, [editValue, localContent, localState, entityType, entityId, fieldName, updateContent, onContentSaved]);
+  }, [editValue, localContent, entityType, entityId, fieldName, updateContent, onContentSaved]);
 
   const handleCancel = () => {
     setEditValue(localContent);
@@ -234,7 +220,12 @@ export function ContentBlock({
   };
 
   return (
-    <div className={`content-block state-${localState}`} role="region" aria-label={`${label}, review state: ${localState}`}>
+    <div
+      ref={blockRef}
+      className={`content-block state-${state}${isFocused ? " review-focused" : ""}`}
+      role="region"
+      aria-label={`${label}, review state: ${state}`}
+    >
       <div className="content-block-header">
         <span className="section-label">{label}</span>
         <div className="content-block-header-right">
@@ -242,7 +233,7 @@ export function ContentBlock({
             {saveStatus === "saving" && <span className="save-indicator saving">Saving...</span>}
             {saveStatus === "saved" && <span className="save-indicator saved">Saved</span>}
           </span>
-          <span className={`state-chip ${localState}`} aria-label={`Review state: ${localState}`}>{localState}</span>
+          <span className={`state-chip ${state}`} aria-label={`Review state: ${state}`}>{state}</span>
           {!isEditing && (
             <button
               type="button"
@@ -254,7 +245,7 @@ export function ContentBlock({
             </button>
           )}
           <div className="state-actions">
-            {localState === "unreviewed" && (
+            {state === "unreviewed" && (
               <>
                 <button type="button" className="state-btn confirm" onClick={handleConfirm} aria-label={`Confirm ${label}`}>
                   Confirm
@@ -269,12 +260,12 @@ export function ContentBlock({
                 </button>
               </>
             )}
-            {localState === "confirmed" && (
+            {state === "confirmed" && (
               <button type="button" className="state-btn" onClick={handleUnmark} aria-label={`Unmark ${label}`}>
                 Unmark
               </button>
             )}
-            {localState === "flagged" && (
+            {state === "flagged" && (
               <button type="button" className="state-btn confirm" onClick={handleResolve} aria-label={`Resolve flag on ${label}`}>
                 Resolve
               </button>
@@ -354,14 +345,14 @@ export function ContentBlock({
       )}
 
       {/* Flag note display */}
-      {localState === "flagged" && localFlagNote && (
+      {state === "flagged" && flagNote && (
         <div className="flag-note">
           <span className="flag-note-icon">&#x2691;</span>
           <div className="flag-note-content">
             <span className="flag-note-author">
               {user?.display_name ?? "Reviewer"}:
             </span>{" "}
-            &ldquo;{localFlagNote}&rdquo;
+            &ldquo;{flagNote}&rdquo;
           </div>
         </div>
       )}

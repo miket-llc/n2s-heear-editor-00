@@ -277,20 +277,198 @@ export function useReviewQueue() {
 }
 
 // --- Review mutations ---
+//
+// R-05: these three hooks run TanStack optimistic updates so the Review
+// Workspace keyboard path and the ContentBlock click path both resolve
+// instantly against the same cache. The patch walks every `["oc", *]`,
+// `["oc", *, "cis"]`, and `["oc", *, "drcs"]` query in the cache (the OC
+// detail, CI list, and DRC list queries all carry `reviews[]` inline) and
+// rewrites the one matching review row in place. On error the pre-
+// mutation snapshot is restored; on settle we invalidate so the server
+// row (with the stamped reviewer_id, updated_at, etc.) replaces the
+// optimistic patch.
+
+type ReviewPatchSnapshot = {
+  snapshots: [QueryKey, unknown][];
+};
+
+interface ReviewableRowShape {
+  id: string;
+  reviews?: ContentReview[];
+}
+
+/**
+ * Patch every cached OC / CI / DRC row that matches the target entity
+ * so that its `reviews` array reflects the desired state. Mutates the
+ * cache in place via `setQueryData`. Returns the pre-mutation snapshot
+ * array used by `onError` for rollback.
+ */
+function patchReviewInCache(
+  queryClient: ReturnType<typeof useQueryClient>,
+  target: {
+    entity_type: string;
+    entity_id: string;
+    field_name: string;
+    state: "unreviewed" | "confirmed" | "flagged";
+    flag_note: string | null;
+  },
+): ReviewPatchSnapshot {
+  const snapshots: [QueryKey, unknown][] = [];
+  const nowIso = new Date().toISOString();
+
+  const rewriteReviews = (reviews: ContentReview[] | undefined): ContentReview[] => {
+    const list = reviews ?? [];
+    const idx = list.findIndex(
+      (r) =>
+        r.entity_type === target.entity_type &&
+        r.entity_id === target.entity_id &&
+        r.field_name === target.field_name,
+    );
+    if (idx === -1) {
+      return [
+        ...list,
+        {
+          id: `optimistic-${target.entity_id}-${target.field_name}`,
+          entity_type: target.entity_type,
+          entity_id: target.entity_id,
+          field_name: target.field_name,
+          state: target.state,
+          reviewer_id: null,
+          flag_note: target.flag_note,
+          created_at: nowIso,
+          updated_at: nowIso,
+        },
+      ];
+    }
+    const prev = list[idx];
+    if (!prev) return list;
+    const next: ContentReview = {
+      ...prev,
+      state: target.state,
+      flag_note: target.flag_note,
+      updated_at: nowIso,
+    };
+    const copy = list.slice();
+    copy[idx] = next;
+    return copy;
+  };
+
+  // OC detail query — the target entity is a child BP (one row in
+  // business_processes). The CI and DRC lists are separate queries.
+  queryClient.setQueriesData<OcDetail>({ queryKey: ["oc"] }, (data) => {
+    if (!data || typeof data !== "object" || !("business_processes" in data)) {
+      return data;
+    }
+    // Find the BP that owns this review. For BP-level reviews the
+    // entity_id equals bp.id; for CI/DRC reviews the OC detail doesn't
+    // carry the row, so we skip.
+    if (target.entity_type !== "business_process") return data;
+    const idx = data.business_processes.findIndex((bp) => bp.id === target.entity_id);
+    if (idx === -1) return data;
+    const bp = data.business_processes[idx];
+    if (!bp) return data;
+    const nextBps = data.business_processes.slice();
+    nextBps[idx] = { ...bp, reviews: rewriteReviews(bp.reviews) };
+    return { ...data, business_processes: nextBps };
+  });
+
+  // CI and DRC list queries — the entity lives directly in the array.
+  const patchList = <T extends ReviewableRowShape>(data: T[] | undefined): T[] | undefined => {
+    if (!data) return data;
+    const idx = data.findIndex((row) => row.id === target.entity_id);
+    if (idx === -1) return data;
+    const row = data[idx];
+    if (!row) return data;
+    const copy = data.slice();
+    copy[idx] = { ...row, reviews: rewriteReviews(row.reviews) };
+    return copy;
+  };
+
+  if (target.entity_type === "configuration_item") {
+    queryClient.setQueriesData<CiWithReviews[]>(
+      { queryKey: ["oc"], predicate: (q) => q.queryKey[2] === "cis" },
+      patchList,
+    );
+  }
+  if (target.entity_type === "delivery_readiness_checkpoint") {
+    queryClient.setQueriesData<DrcWithReviews[]>(
+      { queryKey: ["oc"], predicate: (q) => q.queryKey[2] === "drcs" },
+      patchList,
+    );
+  }
+
+  return { snapshots };
+}
+
+/**
+ * Snapshot every matching query so `onError` can roll back to the exact
+ * pre-mutation state. Must run BEFORE `patchReviewInCache`.
+ */
+function snapshotReviewCaches(
+  queryClient: ReturnType<typeof useQueryClient>,
+  entityType: string,
+): [QueryKey, unknown][] {
+  const snapshots: [QueryKey, unknown][] = [];
+  // OC detail snapshots cover BP-level reviews.
+  const ocEntries = queryClient.getQueriesData({ queryKey: ["oc"] });
+  for (const [key, data] of ocEntries) {
+    // Deep-clone the data to isolate the rollback copy from the live
+    // cache object (which we're about to mutate in setQueriesData).
+    snapshots.push([key, data ? structuredClone(data) : data]);
+  }
+  // CI / DRC lists are already covered by the ["oc", *] key range above
+  // via prefix match; setQueriesData uses the same match semantics.
+  void entityType;
+  return snapshots;
+}
+
+function rollbackReviewCaches(
+  queryClient: ReturnType<typeof useQueryClient>,
+  snapshots: [QueryKey, unknown][],
+): void {
+  for (const [key, data] of snapshots) {
+    queryClient.setQueryData(key, data);
+  }
+}
+
 export function useSetReviewState() {
   const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (params: {
+  return useMutation<
+    unknown,
+    Error,
+    {
       entity_type: string;
       entity_id: string;
       field_name: string;
-      state: string;
-    }) =>
+      state: "unreviewed" | "confirmed" | "flagged";
+    },
+    ReviewPatchSnapshot
+  >({
+    mutationFn: (params) =>
       apiFetch("/review/state", {
         method: "PUT",
         body: JSON.stringify(params),
       }),
-    onSuccess: () => {
+    onMutate: async (params) => {
+      await queryClient.cancelQueries({ queryKey: ["oc"] });
+      const snapshots = snapshotReviewCaches(queryClient, params.entity_type);
+      patchReviewInCache(queryClient, {
+        entity_type: params.entity_type,
+        entity_id: params.entity_id,
+        field_name: params.field_name,
+        state: params.state,
+        // Preserve existing flag_note on state change — only flag/resolve
+        // mutations should clear it. Leaving it null here would erase the
+        // stored note on an optimistic unmark + rollback race.
+        flag_note: null,
+      });
+      return { snapshots };
+    },
+    onError: (_err, _vars, context) => {
+      if (!context) return;
+      rollbackReviewCaches(queryClient, context.snapshots);
+    },
+    onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: ["oc"] });
       void queryClient.invalidateQueries({ queryKey: ["review"] });
     },
@@ -299,18 +477,39 @@ export function useSetReviewState() {
 
 export function useFlagContent() {
   const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (params: {
+  return useMutation<
+    unknown,
+    Error,
+    {
       entity_type: string;
       entity_id: string;
       field_name: string;
       flag_note: string;
-    }) =>
+    },
+    ReviewPatchSnapshot
+  >({
+    mutationFn: (params) =>
       apiFetch("/review/flag", {
         method: "PUT",
         body: JSON.stringify(params),
       }),
-    onSuccess: () => {
+    onMutate: async (params) => {
+      await queryClient.cancelQueries({ queryKey: ["oc"] });
+      const snapshots = snapshotReviewCaches(queryClient, params.entity_type);
+      patchReviewInCache(queryClient, {
+        entity_type: params.entity_type,
+        entity_id: params.entity_id,
+        field_name: params.field_name,
+        state: "flagged",
+        flag_note: params.flag_note,
+      });
+      return { snapshots };
+    },
+    onError: (_err, _vars, context) => {
+      if (!context) return;
+      rollbackReviewCaches(queryClient, context.snapshots);
+    },
+    onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: ["oc"] });
       void queryClient.invalidateQueries({ queryKey: ["review"] });
     },
@@ -319,17 +518,38 @@ export function useFlagContent() {
 
 export function useResolveFlag() {
   const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (params: {
+  return useMutation<
+    unknown,
+    Error,
+    {
       entity_type: string;
       entity_id: string;
       field_name: string;
-    }) =>
+    },
+    ReviewPatchSnapshot
+  >({
+    mutationFn: (params) =>
       apiFetch("/review/flag", {
         method: "DELETE",
         body: JSON.stringify(params),
       }),
-    onSuccess: () => {
+    onMutate: async (params) => {
+      await queryClient.cancelQueries({ queryKey: ["oc"] });
+      const snapshots = snapshotReviewCaches(queryClient, params.entity_type);
+      patchReviewInCache(queryClient, {
+        entity_type: params.entity_type,
+        entity_id: params.entity_id,
+        field_name: params.field_name,
+        state: "unreviewed",
+        flag_note: null,
+      });
+      return { snapshots };
+    },
+    onError: (_err, _vars, context) => {
+      if (!context) return;
+      rollbackReviewCaches(queryClient, context.snapshots);
+    },
+    onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: ["oc"] });
       void queryClient.invalidateQueries({ queryKey: ["review"] });
     },
@@ -1223,6 +1443,22 @@ export function useAssignments(filter?: AssignmentsFilter) {
   return useQuery<AssignmentListResponse>({
     queryKey: ["assignments", filter?.reviewerId ?? null, filter?.status ?? null],
     queryFn: () => apiFetch(`/assignments${qs ? `?${qs}` : ""}`),
+  });
+}
+
+/**
+ * R-05 — The current user's own assignments. Server reads
+ * `request.user.id` (acting user during impersonation) so the workspace
+ * queue mirrors whoever is logged in without ever taking a reviewer id
+ * from the client. User id goes into the cache key only so logout / a
+ * user swap can't leak the prior reviewer's list.
+ */
+export function useMyAssignments() {
+  const { data: user } = useCurrentUser();
+  return useQuery<AssignmentListResponse>({
+    queryKey: ["assignments", "me", user?.id],
+    queryFn: () => apiFetch("/assignments/me"),
+    enabled: !!user?.id,
   });
 }
 

@@ -127,7 +127,30 @@ function SectionReviewBar({ detail }: { detail: OcDetail }) {
   );
 }
 
-export function OcDoc({ detail }: { detail: OcDetail }) {
+export interface OcDocFocusedField {
+  entity_type: "business_process" | "configuration_item" | "delivery_readiness_checkpoint";
+  entity_id: string;
+  field_name: string;
+}
+
+interface OcDocProps {
+  detail: OcDetail;
+  /**
+   * R-05 — Review Workspace forces specific BPs expanded so the cursor
+   * can enter a collapsed BP's fields without a separate "expand"
+   * gesture. Unioned with the local toggle state so manual expansion
+   * still works in parallel.
+   */
+  forceExpandedBpIds?: Set<string>;
+  /**
+   * R-05 — The field the Review Workspace cursor is currently on.
+   * Threaded down to ContentBlock to render the focus ring. Default
+   * null is the Explore-mode behavior (no ring, nothing forced).
+   */
+  focusedField?: OcDocFocusedField | null;
+}
+
+export function OcDoc({ detail, forceExpandedBpIds, focusedField }: OcDocProps) {
   const [editingTitle, setEditingTitle] = useState(false);
   const [titleValue, setTitleValue] = useState(detail.title);
   const [localTitle, setLocalTitle] = useState(detail.title);
@@ -366,10 +389,14 @@ export function OcDoc({ detail }: { detail: OcDetail }) {
         <div className="bp-list">
           {detail.business_processes.map((bp) => {
             const state = getBpState(bp.reviews);
-            const isExpanded = expandedBps.has(bp.id);
+            const isExpanded = expandedBps.has(bp.id) || (forceExpandedBpIds?.has(bp.id) ?? false);
             const descReview = bp.reviews.find((r) => r.field_name === "description") ?? null;
             const notesReview = bp.reviews.find((r) => r.field_name === "notes") ?? null;
             const workflowReview = bp.reviews.find((r) => r.field_name === "workflow_steps") ?? null;
+            const isFocusedOnBp = (field: string) =>
+              focusedField?.entity_type === "business_process" &&
+              focusedField.entity_id === bp.id &&
+              focusedField.field_name === field;
 
             // Filter CIs and DRCs for this BP
             const bpCis = (allCis ?? []).filter((ci) => ci.business_process_id === bp.id);
@@ -423,6 +450,7 @@ export function OcDoc({ detail }: { detail: OcDetail }) {
                         label="Description"
                         content={bp.description}
                         review={descReview}
+                        isFocused={isFocusedOnBp("description")}
                       />
                     )}
                     {bp.workflow_steps && (
@@ -452,6 +480,7 @@ export function OcDoc({ detail }: { detail: OcDetail }) {
                         label="Notes"
                         content={bp.notes}
                         review={notesReview}
+                        isFocused={isFocusedOnBp("notes")}
                       />
                     )}
                   </div>

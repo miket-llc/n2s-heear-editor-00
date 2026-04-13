@@ -15,6 +15,7 @@ import { ValueStreamDoc } from "./ValueStreamDoc";
 import { BusinessCapabilityDoc } from "./BusinessCapabilityDoc";
 import { OcDoc } from "./OcDoc";
 import { BPDoc } from "./BPDoc";
+import { ReviewWorkspace } from "./review/ReviewWorkspace";
 
 const ACTIVITY_BAR_WIDTH = 64;
 
@@ -35,7 +36,7 @@ export function AppLayout() {
   useEffect(() => {
     if (didInferMode.current) return;
     didInferMode.current = true;
-    if (location.pathname === "/queue") {
+    if (location.pathname.startsWith("/queue")) {
       setActiveMode("review");
     } else if (location.pathname.startsWith("/oc/")) {
       setActiveMode("explore");
@@ -126,7 +127,25 @@ export function AppLayout() {
     );
   };
 
-  const showNavigator = activeMode === "explore" || activeMode === "review";
+  // R-05 — Review mode mounts its own distinct workspace; it does NOT
+  // share the Navigator with Explore. This cut is the regression
+  // fence for R-10 ("Review mode does not mount the generic
+  // <Navigator> component"). Explore is the only mode left that
+  // renders <Navigator>.
+  if (activeMode === "review") {
+    return (
+      <div className="app-shell">
+        <a href="#main-content" className="skip-nav">Skip to main content</a>
+        <TopBar />
+        <div className="app-body review-shell">
+          <ActivityBar />
+          <ErrorBoundary fallbackLabel="Review workspace failed to load">
+            <ReviewWorkspace />
+          </ErrorBoundary>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="app-shell">
@@ -136,7 +155,7 @@ export function AppLayout() {
         <ActivityBar />
         <nav className="navigator-landmark" aria-label="Document navigation">
           <ErrorBoundary fallbackLabel="Navigator failed to load">
-            {showNavigator ? (
+            {activeMode === "explore" ? (
               <Navigator activeOcId={ocId ?? null} />
             ) : activeMode === "heal" ? (
               <HealSidebar onScopeChange={setHealScope} activeTab={healTab} onTabChange={setHealTab} />
