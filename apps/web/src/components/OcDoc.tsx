@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useCallback } from "react";
+import { useState, useRef, useEffect, useCallback, useMemo } from "react";
 import type { OcDetail, BpWithReviews } from "../lib/hooks";
 import { useUpdateContent, useCisByOc, useDrcsByOc, useAiFeatureEnabled } from "../lib/hooks";
 import { useAppStore } from "../store/app-store";
@@ -16,6 +16,8 @@ import { DiagramsTab } from "./DiagramsTab";
 import { HistoryTab } from "./HistoryTab";
 import { AddNodeRow } from "./AddNodeRow";
 import { DeleteNodeButton } from "./DeleteNodeButton";
+import { DocTabs, DocTabPanel } from "./doc/DocTabs";
+import { useActiveTab } from "./doc/useActiveTab";
 
 function getOcStatus(summary: OcDetail["review_summary"]): {
   label: string;
@@ -153,18 +155,32 @@ interface OcDocProps {
   focusedField?: OcDocFocusedField | null;
 }
 
+const OC_TAB_IDS = ["overview", "docs", "work", "region", "history"] as const;
+
 export function OcDoc({ detail, forceExpandedBpIds, focusedField }: OcDocProps) {
   const [editingTitle, setEditingTitle] = useState(false);
   const [titleValue, setTitleValue] = useState(detail.title);
   const [localTitle, setLocalTitle] = useState(detail.title);
   const [expandedBps, setExpandedBps] = useState<Set<string>>(new Set());
-  const [bottomTab, setBottomTab] = useState<"region" | "docs" | "stories" | "diagrams" | "history" | null>(null);
+  const [storedActiveTab, setActiveTab] = useActiveTab(
+    "operational_capability",
+    detail.id,
+    "overview",
+    OC_TAB_IDS,
+  );
   const titleInputRef = useRef<HTMLInputElement>(null);
   const updateContent = useUpdateContent();
   const setSelectedNode = useAppStore((s) => s.setSelectedNode);
   const setNavigatorMode = useAppStore((s) => s.setNavigatorMode);
   const { review_summary: rs, child_counts: cc } = detail;
   const status = getOcStatus(rs);
+
+  // R-05 escape hatch: when the Review Workspace is driving the doc,
+  // force Overview so the BP list (and its expanded content) is reachable
+  // by the keyboard cursor regardless of the user's persisted tab choice.
+  const reviewActive =
+    (forceExpandedBpIds && forceExpandedBpIds.size > 0) || focusedField != null;
+  const activeTab = reviewActive ? "overview" : storedActiveTab;
 
   // Fetch CIs and DRCs for inline BP expansion
   const { data: allCis } = useCisByOc(detail.id);
@@ -215,6 +231,17 @@ export function OcDoc({ detail, forceExpandedBpIds, focusedField }: OcDocProps) 
       return next;
     });
   };
+
+  const tabs = useMemo(
+    () => [
+      { id: "overview", label: "Overview", count: detail.business_processes.length },
+      { id: "docs", label: "Docs & Media" },
+      { id: "work", label: "Work" },
+      { id: "region", label: "Region" },
+      { id: "history", label: "History" },
+    ],
+    [detail.business_processes.length],
+  );
 
   return (
     <div className="document">
@@ -367,189 +394,172 @@ export function OcDoc({ detail, forceExpandedBpIds, focusedField }: OcDocProps) 
         <span className="legend-item"><span className="legend-dot unreviewed" aria-hidden="true" /> {rs.unreviewed} unreviewed</span>
       </div>
 
-      {/* Document body */}
+      <DocTabs
+        tabs={tabs}
+        activeId={activeTab}
+        onChange={setActiveTab}
+        ariaLabel="Operational capability views"
+      />
 
-      {/* OC Description */}
-      {detail.description && (
-        <div id="section-oc-desc" className="doc-section">
-          <ContentBlock
-            entityType="operational_capability"
-            entityId={detail.id}
-            fieldName="description"
-            label="DESCRIPTION"
-            content={detail.description}
-            review={null}
-          />
-        </div>
-      )}
+      <DocTabPanel tabId="overview" activeId={activeTab}>
+        {/* OC Description */}
+        {detail.description && (
+          <div id="section-oc-desc" className="doc-section">
+            <ContentBlock
+              entityType="operational_capability"
+              entityId={detail.id}
+              fieldName="description"
+              label="DESCRIPTION"
+              content={detail.description}
+              review={null}
+            />
+          </div>
+        )}
 
-      {/* Business Processes */}
-      <div id="section-bp-desc" className="doc-section">
-        <div className="doc-section-header">
-          <span className="doc-section-label">BUSINESS PROCESSES</span>
-          <span className="doc-section-count">{detail.business_processes.length}</span>
-        </div>
-        <div className="bp-list">
-          {detail.business_processes.map((bp) => {
-            const state = getBpState(bp.reviews);
-            const isExpanded = expandedBps.has(bp.id) || (forceExpandedBpIds?.has(bp.id) ?? false);
-            const descReview = bp.reviews.find((r) => r.field_name === "description") ?? null;
-            const notesReview = bp.reviews.find((r) => r.field_name === "notes") ?? null;
-            const workflowReview = bp.reviews.find((r) => r.field_name === "workflow_steps") ?? null;
-            const isFocusedOnBp = (field: string) =>
-              focusedField?.entity_type === "business_process" &&
-              focusedField.entity_id === bp.id &&
-              focusedField.field_name === field;
+        {/* Business Processes */}
+        <div id="section-bp-desc" className="doc-section">
+          <div className="doc-section-header">
+            <span className="doc-section-label">BUSINESS PROCESSES</span>
+            <span className="doc-section-count">{detail.business_processes.length}</span>
+          </div>
+          <div className="bp-list">
+            {detail.business_processes.map((bp) => {
+              const state = getBpState(bp.reviews);
+              const isExpanded = expandedBps.has(bp.id) || (forceExpandedBpIds?.has(bp.id) ?? false);
+              const descReview = bp.reviews.find((r) => r.field_name === "description") ?? null;
+              const notesReview = bp.reviews.find((r) => r.field_name === "notes") ?? null;
+              const workflowReview = bp.reviews.find((r) => r.field_name === "workflow_steps") ?? null;
+              const isFocusedOnBp = (field: string) =>
+                focusedField?.entity_type === "business_process" &&
+                focusedField.entity_id === bp.id &&
+                focusedField.field_name === field;
 
-            // Filter CIs and DRCs for this BP
-            const bpCis = (allCis ?? []).filter((ci) => ci.business_process_id === bp.id);
-            const bpDrcs = (allDrcs ?? []).filter((drc) => drc.business_process_id === bp.id);
+              // Filter CIs and DRCs for this BP
+              const bpCis = (allCis ?? []).filter((ci) => ci.business_process_id === bp.id);
+              const bpDrcs = (allDrcs ?? []).filter((drc) => drc.business_process_id === bp.id);
 
-            return (
-              <div key={bp.id} className="bp-list-item">
-                <div className="bp-list-row">
-                  <button
-                    type="button"
-                    className="bp-expand-toggle"
-                    onClick={() => toggleBp(bp.id)}
-                    aria-expanded={isExpanded}
-                    aria-label={isExpanded ? `Collapse ${bp.title}` : `Expand ${bp.title}`}
-                  >
-                    <svg className={`bp-chevron-icon${isExpanded ? " open" : ""}`} width="14" height="14" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-                      <path d="M7 4l6 6-6 6" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/>
-                    </svg>
-                  </button>
-                  <span className={`child-state-dot ${state}`} aria-label={`Review state: ${state}`} />
-                  <button
-                    type="button"
-                    className="bp-list-title"
-                    onClick={() => {
-                      setSelectedNode({ type: "business_process", id: bp.id });
-                      setNavigatorMode("hierarchy");
-                    }}
-                  >
-                    {bp.title}
-                  </button>
-                  <span className="bp-list-meta">
-                    {bp.external_id && <span className="bp-list-id">{bp.external_id}</span>}
-                    <span className="child-stat">{bp.ci_count} CI</span>
-                    <span className="child-stat">{bp.drc_count} DRC</span>
-                    <DeleteNodeButton type="bp" id={bp.id} label={bp.title} />
-                  </span>
-                </div>
-
-                {/* Collapsed preview */}
-                {!isExpanded && bp.description && (
-                  <div className="bp-preview">{bp.description.slice(0, 120)}{bp.description.length > 120 ? "..." : ""}</div>
-                )}
-
-                {/* Expanded inline document */}
-                {isExpanded && (
-                  <div className="bp-expanded">
-                    {bp.description && (
-                      <ContentBlock
-                        entityType="business_process"
-                        entityId={bp.id}
-                        fieldName="description"
-                        label="Description"
-                        content={bp.description}
-                        review={descReview}
-                        isFocused={isFocusedOnBp("description")}
-                      />
-                    )}
-                    {bp.workflow_steps && (
-                      <WorkflowStepsEditor
-                        entityType="business_process"
-                        entityId={bp.id}
-                        steps={parseSteps(bp.workflow_steps)}
-                        label="Workflow Steps"
-                        review={workflowReview}
-                      />
-                    )}
-                    <ConfigItemsTable cis={bpCis} bpId={bp.id} />
-                    <DrcChecklist drcs={bpDrcs} bpId={bp.id} />
-                    {aiEnabled && (
-                      <AiGenerateButton
-                        bpId={bp.id}
-                        bpTitle={bp.title}
-                        existingCiCount={bpCis.length}
-                        existingDrcCount={bpDrcs.length}
-                      />
-                    )}
-                    {bp.notes && (
-                      <ContentBlock
-                        entityType="business_process"
-                        entityId={bp.id}
-                        fieldName="notes"
-                        label="Notes"
-                        content={bp.notes}
-                        review={notesReview}
-                        isFocused={isFocusedOnBp("notes")}
-                      />
-                    )}
+              return (
+                <div key={bp.id} className="bp-list-item">
+                  <div className="bp-list-row">
+                    <button
+                      type="button"
+                      className="bp-expand-toggle"
+                      onClick={() => toggleBp(bp.id)}
+                      aria-expanded={isExpanded}
+                      aria-label={isExpanded ? `Collapse ${bp.title}` : `Expand ${bp.title}`}
+                    >
+                      <svg className={`bp-chevron-icon${isExpanded ? " open" : ""}`} width="14" height="14" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                        <path d="M7 4l6 6-6 6" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/>
+                      </svg>
+                    </button>
+                    <span className={`child-state-dot ${state}`} aria-label={`Review state: ${state}`} />
+                    <button
+                      type="button"
+                      className="bp-list-title"
+                      onClick={() => {
+                        setSelectedNode({ type: "business_process", id: bp.id });
+                        setNavigatorMode("hierarchy");
+                      }}
+                    >
+                      {bp.title}
+                    </button>
+                    <span className="bp-list-meta">
+                      {bp.external_id && <span className="bp-list-id">{bp.external_id}</span>}
+                      <span className="child-stat">{bp.ci_count} CI</span>
+                      <span className="child-stat">{bp.drc_count} DRC</span>
+                      <DeleteNodeButton type="bp" id={bp.id} label={bp.title} />
+                    </span>
                   </div>
-                )}
-              </div>
-            );
-          })}
-          {detail.business_processes.length === 0 && (
-            <div className="tab-placeholder">No business processes under this OC.</div>
-          )}
-          <AddNodeRow
-            type="bp"
-            label="Add Business Process"
-            parentFields={{ operational_capability_id: detail.id }}
-            titlePlaceholder="New business process title…"
-          />
-        </div>
-      </div>
 
-      {/* References */}
-      <ReferencesSection entityType="operational_capability" entityId={detail.id} />
+                  {/* Collapsed preview */}
+                  {!isExpanded && bp.description && (
+                    <div className="bp-preview">{bp.description.slice(0, 120)}{bp.description.length > 120 ? "..." : ""}</div>
+                  )}
 
-      {/* Bottom tabs: Region, Documentation, Stories, Diagrams */}
-      <div id="section-docs" className="doc-bottom-tabs">
-        <div className="doc-bottom-tab-bar">
-          {(["region", "docs", "stories", "diagrams", "history"] as const).map((tab) => (
-            <button
-              key={tab}
-              type="button"
-              className={`doc-bottom-tab${bottomTab === tab ? " active" : ""}`}
-              onClick={() => setBottomTab(bottomTab === tab ? null : tab)}
-            >
-              {tab === "region"
-                ? "Region"
-                : tab === "docs"
-                  ? "Documentation"
-                  : tab === "stories"
-                    ? "Stories"
-                    : tab === "diagrams"
-                      ? "Diagrams"
-                      : "History"}
-            </button>
-          ))}
+                  {/* Expanded inline document */}
+                  {isExpanded && (
+                    <div className="bp-expanded">
+                      {bp.description && (
+                        <ContentBlock
+                          entityType="business_process"
+                          entityId={bp.id}
+                          fieldName="description"
+                          label="Description"
+                          content={bp.description}
+                          review={descReview}
+                          isFocused={isFocusedOnBp("description")}
+                        />
+                      )}
+                      {bp.workflow_steps && (
+                        <WorkflowStepsEditor
+                          entityType="business_process"
+                          entityId={bp.id}
+                          steps={parseSteps(bp.workflow_steps)}
+                          label="Workflow Steps"
+                          review={workflowReview}
+                        />
+                      )}
+                      <ConfigItemsTable cis={bpCis} bpId={bp.id} />
+                      <DrcChecklist drcs={bpDrcs} bpId={bp.id} />
+                      {aiEnabled && (
+                        <AiGenerateButton
+                          bpId={bp.id}
+                          bpTitle={bp.title}
+                          existingCiCount={bpCis.length}
+                          existingDrcCount={bpDrcs.length}
+                        />
+                      )}
+                      {bp.notes && (
+                        <ContentBlock
+                          entityType="business_process"
+                          entityId={bp.id}
+                          fieldName="notes"
+                          label="Notes"
+                          content={bp.notes}
+                          review={notesReview}
+                          isFocused={isFocusedOnBp("notes")}
+                        />
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+            {detail.business_processes.length === 0 && (
+              <div className="tab-placeholder tab-placeholder--compact">No business processes under this OC.</div>
+            )}
+            <AddNodeRow
+              type="bp"
+              label="Add Business Process"
+              parentFields={{ operational_capability_id: detail.id }}
+              titlePlaceholder="New business process title…"
+            />
+          </div>
         </div>
-        {bottomTab === "region" && (
-          <RegionTab
-            entityType="operational_capability"
-            entityId={detail.id}
-            canonicalTitle={localTitle}
-            canonicalDescription={detail.description}
-          />
-        )}
-        {bottomTab === "docs" && (
-          <DocumentationTab entityType="operational_capability" entityId={detail.id} />
-        )}
-        {bottomTab === "stories" && (
-          <UserStoriesTab entityType="operational_capability" entityId={detail.id} />
-        )}
-        {bottomTab === "diagrams" && (
-          <DiagramsTab entityType="operational_capability" entityId={detail.id} />
-        )}
-        {bottomTab === "history" && (
-          <HistoryTab entityType="operational_capability" entityId={detail.id} />
-        )}
-      </div>
+      </DocTabPanel>
+
+      <DocTabPanel tabId="docs" activeId={activeTab}>
+        <DocumentationTab entityType="operational_capability" entityId={detail.id} />
+        <DiagramsTab entityType="operational_capability" entityId={detail.id} />
+        <ReferencesSection entityType="operational_capability" entityId={detail.id} />
+      </DocTabPanel>
+
+      <DocTabPanel tabId="work" activeId={activeTab}>
+        <UserStoriesTab entityType="operational_capability" entityId={detail.id} />
+      </DocTabPanel>
+
+      <DocTabPanel tabId="region" activeId={activeTab}>
+        <RegionTab
+          entityType="operational_capability"
+          entityId={detail.id}
+          canonicalTitle={localTitle}
+          canonicalDescription={detail.description}
+        />
+      </DocTabPanel>
+
+      <DocTabPanel tabId="history" activeId={activeTab}>
+        <HistoryTab entityType="operational_capability" entityId={detail.id} />
+      </DocTabPanel>
     </div>
   );
 }

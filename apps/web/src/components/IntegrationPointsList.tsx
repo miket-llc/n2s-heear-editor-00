@@ -18,7 +18,9 @@ export function IntegrationPointsList({ items, bpId }: Props) {
         <span className="doc-section-count">{items.length}</span>
       </div>
       {items.length === 0 ? (
-        <div className="tab-placeholder">No integration points.</div>
+        !bpId && (
+          <div className="tab-placeholder tab-placeholder--compact">No integration points.</div>
+        )
       ) : (
         <div className="ip-list">
           {items.map((ip) => (

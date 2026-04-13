@@ -18,7 +18,9 @@ export function ScreensObjectsList({ items, bpId }: Props) {
         <span className="doc-section-count">{items.length}</span>
       </div>
       {items.length === 0 ? (
-        <div className="tab-placeholder">No screens or objects.</div>
+        !bpId && (
+          <div className="tab-placeholder tab-placeholder--compact">No screens or objects.</div>
+        )
       ) : (
         <div className="so-list">
           {items.map((so) => (

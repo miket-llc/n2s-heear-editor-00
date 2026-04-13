@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo } from "react";
 import { useBpDocument } from "../lib/hooks";
 import { useAppStore } from "../store/app-store";
 import { ContentBlock } from "./ContentBlock";
@@ -13,18 +13,42 @@ import { UserStoriesTab } from "./UserStoriesTab";
 import { DiagramsTab } from "./DiagramsTab";
 import { TestCasesTab } from "./TestCasesTab";
 import { HistoryTab } from "./HistoryTab";
+import { DocTabs, DocTabPanel } from "./doc/DocTabs";
+import { useActiveTab } from "./doc/useActiveTab";
 
 interface Props {
   id: string;
 }
 
-type BpBottomTab = "docs" | "stories" | "diagrams" | "test-cases" | "history" | null;
+const BP_TAB_IDS = ["overview", "docs", "work", "history"] as const;
 
 export function BPDoc({ id }: Props) {
   const { data: doc, isLoading, error } = useBpDocument(id);
   const setSelectedNode = useAppStore((s) => s.setSelectedNode);
   const setNavigatorMode = useAppStore((s) => s.setNavigatorMode);
-  const [bottomTab, setBottomTab] = useState<BpBottomTab>(null);
+  const [activeTab, setActiveTab] = useActiveTab(
+    "business_process",
+    id,
+    "overview",
+    BP_TAB_IDS,
+  );
+
+  const tabs = useMemo(() => {
+    if (!doc) {
+      return BP_TAB_IDS.map((tab) => ({ id: tab, label: tab }));
+    }
+    const overviewCount =
+      doc.configuration_items.length +
+      doc.delivery_readiness_checkpoints.length +
+      doc.screens_objects.length +
+      doc.integration_points.length;
+    return [
+      { id: "overview", label: "Overview", count: overviewCount },
+      { id: "docs", label: "Docs & Media" },
+      { id: "work", label: "Work" },
+      { id: "history", label: "History" },
+    ];
+  }, [doc]);
 
   if (isLoading) {
     return <div className="editor-empty"><div className="editor-empty-hint">Loading...</div></div>;
@@ -37,7 +61,6 @@ export function BPDoc({ id }: Props) {
   const notesReview = doc.reviews.find((r) => r.field_name === "notes") ?? null;
   const workflowReview = doc.reviews.find((r) => r.field_name === "workflow_steps") ?? null;
 
-  // Aggregate state for the BP header
   const states = doc.reviews.map((r) => r.state);
   const bpState = states.some((s) => s === "flagged")
     ? "flagged"
@@ -88,96 +111,65 @@ export function BPDoc({ id }: Props) {
         </button>
       </div>
 
-      {/* Description */}
-      <div className="doc-section">
-        <ContentBlock
-          entityType="business_process"
-          entityId={doc.id}
-          fieldName="description"
-          label="DESCRIPTION"
-          content={doc.description ?? ""}
-          review={descReview}
-        />
-      </div>
+      <DocTabs
+        tabs={tabs}
+        activeId={activeTab}
+        onChange={setActiveTab}
+        ariaLabel="Business process views"
+      />
 
-      {/* Workflow Steps */}
-      <div className="doc-section">
-        <WorkflowStepsEditor
-          entityType="business_process"
-          entityId={doc.id}
-          steps={parseSteps(doc.workflow_steps)}
-          label="WORKFLOW STEPS"
-          review={workflowReview}
-        />
-      </div>
+      <DocTabPanel tabId="overview" activeId={activeTab}>
+        <div className="doc-section">
+          <ContentBlock
+            entityType="business_process"
+            entityId={doc.id}
+            fieldName="description"
+            label="DESCRIPTION"
+            content={doc.description ?? ""}
+            review={descReview}
+          />
+        </div>
 
-      {/* Configuration Items */}
-      <ConfigItemsTable cis={doc.configuration_items} bpId={doc.id} />
+        <div className="doc-section">
+          <WorkflowStepsEditor
+            entityType="business_process"
+            entityId={doc.id}
+            steps={parseSteps(doc.workflow_steps)}
+            label="WORKFLOW STEPS"
+            review={workflowReview}
+          />
+        </div>
 
-      {/* Delivery Readiness Checkpoints */}
-      <DrcChecklist drcs={doc.delivery_readiness_checkpoints} bpId={doc.id} />
+        <ConfigItemsTable cis={doc.configuration_items} bpId={doc.id} />
+        <DrcChecklist drcs={doc.delivery_readiness_checkpoints} bpId={doc.id} />
+        <ScreensObjectsList items={doc.screens_objects} bpId={doc.id} />
+        <IntegrationPointsList items={doc.integration_points} bpId={doc.id} />
+      </DocTabPanel>
 
-      {/* Screens & Objects */}
-      <ScreensObjectsList items={doc.screens_objects} bpId={doc.id} />
+      <DocTabPanel tabId="docs" activeId={activeTab}>
+        <DocumentationTab entityType="business_process" entityId={doc.id} />
+        <DiagramsTab entityType="business_process" entityId={doc.id} />
+        <ReferencesSection entityType="business_process" entityId={doc.id} />
+      </DocTabPanel>
 
-      {/* Integration Points */}
-      <IntegrationPointsList items={doc.integration_points} bpId={doc.id} />
-
-      {/* Notes */}
-      {doc.notes && (
+      <DocTabPanel tabId="work" activeId={activeTab}>
+        <UserStoriesTab entityType="business_process" entityId={doc.id} />
+        <TestCasesTab bpId={doc.id} />
         <div className="doc-section">
           <ContentBlock
             entityType="business_process"
             entityId={doc.id}
             fieldName="notes"
             label="NOTES"
-            content={doc.notes}
+            content={doc.notes ?? ""}
             review={notesReview}
           />
         </div>
-      )}
+      </DocTabPanel>
 
-      {/* References */}
-      <ReferencesSection entityType="business_process" entityId={doc.id} />
-
-      {/* Bottom tabs: Documentation, Stories, Diagrams, Test Cases */}
-      <div className="doc-bottom-tabs">
-        <div className="doc-bottom-tab-bar">
-          {(["docs", "stories", "diagrams", "test-cases", "history"] as const).map((tab) => (
-            <button
-              key={tab}
-              type="button"
-              className={`doc-bottom-tab${bottomTab === tab ? " active" : ""}`}
-              onClick={() => setBottomTab(bottomTab === tab ? null : tab)}
-            >
-              {tab === "docs"
-                ? "Documentation"
-                : tab === "stories"
-                  ? "Stories"
-                  : tab === "diagrams"
-                    ? "Diagrams"
-                    : tab === "test-cases"
-                      ? "Test Cases"
-                      : "History"}
-            </button>
-          ))}
-        </div>
-        {bottomTab === "docs" && (
-          <DocumentationTab entityType="business_process" entityId={doc.id} />
-        )}
-        {bottomTab === "stories" && (
-          <UserStoriesTab entityType="business_process" entityId={doc.id} />
-        )}
-        {bottomTab === "diagrams" && (
-          <DiagramsTab entityType="business_process" entityId={doc.id} />
-        )}
-        {bottomTab === "test-cases" && (
-          <TestCasesTab bpId={doc.id} />
-        )}
-        {bottomTab === "history" && (
-          <HistoryTab entityType="business_process" entityId={doc.id} />
-        )}
-      </div>
+      <DocTabPanel tabId="history" activeId={activeTab}>
+        <HistoryTab entityType="business_process" entityId={doc.id} />
+      </DocTabPanel>
     </div>
   );
 }

@@ -23,14 +23,15 @@ export function ConfigItemsTable({ cis, bpId }: Props) {
           <span className="doc-section-label">CONFIGURATION ITEMS</span>
           <span className="doc-section-count">0</span>
         </div>
-        <div className="tab-placeholder">No configuration items.</div>
-        {bpId && (
+        {bpId ? (
           <AddNodeRow
             type="ci"
             label="Add CI"
             parentFields={{ business_process_id: bpId }}
             titlePlaceholder="New configuration item title…"
           />
+        ) : (
+          <div className="tab-placeholder tab-placeholder--compact">No configuration items.</div>
         )}
       </div>
     );

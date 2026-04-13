@@ -106,7 +106,7 @@ export function ReferencesSection({ entityType, entityId }: Props) {
       )}
 
       {refs && refs.length === 0 && !showForm && (
-        <div className="tab-placeholder">No references.</div>
+        <div className="tab-placeholder tab-placeholder--compact">No references.</div>
       )}
 
       {showForm ? (

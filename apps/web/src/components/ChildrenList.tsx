@@ -72,7 +72,7 @@ export function ChildrenList({ label, count, children }: Props) {
           </button>
         ))}
         {children.length === 0 && (
-          <div className="tab-placeholder">None.</div>
+          <div className="tab-placeholder tab-placeholder--compact">None.</div>
         )}
       </div>
     </div>

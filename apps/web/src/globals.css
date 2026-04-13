@@ -1093,6 +1093,13 @@
   color: var(--text-ghost);
   font-size: 13px;
 }
+.tab-placeholder--compact {
+  padding: 10px 12px;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
 
 /* ═══ Content State System ═══ */
 .content-block {
@@ -2969,8 +2976,114 @@
   font-family: var(--font-mono);
 }
 
-/* ===== Bottom Tabs (Region, etc.) ===== */
+/* ===== Document Tabs (W5-01: top bar, exclusive selection) ===== */
 
+.doc-tabs {
+  margin-top: 16px;
+}
+.doc-tab-bar {
+  display: flex;
+  gap: 2px;
+  margin-bottom: 16px;
+  border-bottom: 1px solid var(--border);
+}
+.doc-tab {
+  padding: 8px 16px;
+  background: transparent;
+  border: none;
+  border-bottom: 2px solid transparent;
+  color: var(--text-muted);
+  font-size: 13px;
+  font-family: var(--font-sans);
+  cursor: pointer;
+  transition: all 0.15s;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: -1px;
+}
+.doc-tab.active {
+  color: var(--accent);
+  border-bottom-color: var(--accent);
+}
+.doc-tab:hover {
+  color: var(--text-primary);
+}
+.doc-tab:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.doc-tab-label {
+  font-weight: 500;
+}
+.doc-tab-count {
+  font-size: 11px;
+  color: var(--text-ghost);
+  background: var(--bg-elevated);
+  padding: 1px 6px;
+  border-radius: 10px;
+}
+.doc-tab-panel[hidden] {
+  display: none;
+}
+
+/* Collapsible sections (W5-01) */
+.doc-section--collapsible .doc-section-header--collapsible {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.doc-section-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: transparent;
+  border: none;
+  padding: 0;
+  margin: 0;
+  cursor: pointer;
+  color: inherit;
+  font: inherit;
+}
+.doc-section-toggle:disabled {
+  cursor: default;
+}
+.doc-section-toggle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.doc-section-chevron {
+  display: inline-block;
+  transform: rotate(0deg);
+  transition: transform 0.15s ease;
+  color: var(--text-ghost);
+  font-size: 14px;
+  line-height: 1;
+  width: 10px;
+}
+.doc-section-chevron.open {
+  transform: rotate(90deg);
+}
+.doc-section-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.doc-section-body {
+  margin-top: 8px;
+}
+.doc-section--collapsible.collapsed .doc-section-header--collapsible {
+  margin-bottom: 0;
+  padding-bottom: 0;
+}
+.doc-section--collapsible.collapsed .doc-section-header::after {
+  opacity: 0.4;
+}
+
+/* Legacy aliases — preserved so in-flight refactor commits don't break
+   tabs in the pre-refactored doc components. Remove once all four docs
+   use DocTabs. */
 .doc-bottom-tabs {
   margin-top: 32px;
   border-top: 1px solid var(--border);

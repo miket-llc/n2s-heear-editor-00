@@ -23,14 +23,15 @@ export function DrcChecklist({ drcs, bpId }: Props) {
           <span className="doc-section-label">DELIVERY READINESS CHECKPOINTS</span>
           <span className="doc-section-count">0</span>
         </div>
-        <div className="tab-placeholder">No checkpoints.</div>
-        {bpId && (
+        {bpId ? (
           <AddNodeRow
             type="drc"
             label="Add DRC"
             parentFields={{ business_process_id: bpId }}
             titlePlaceholder="New checkpoint title…"
           />
+        ) : (
+          <div className="tab-placeholder tab-placeholder--compact">No checkpoints.</div>
         )}
       </div>
     );
