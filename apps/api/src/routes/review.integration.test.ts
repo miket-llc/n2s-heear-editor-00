@@ -14,13 +14,34 @@ beforeAll(async () => {
   const dbUrl = process.env["DATABASE_URL"] ?? "postgresql://heear:heear@localhost:5432/heear_editor";
   testSql = postgres(dbUrl);
 
-  // Get a real BP
-  const bps = await testSql`
-    SELECT id FROM business_processes WHERE deleted_at IS NULL LIMIT 1
+  // Pick a BP under one of the dev reviewer's assigned OCs so the
+  // R-06 assignment guard lets mutations through. Falls back to any
+  // BP + seeded assignment if the dev user has no assignments yet.
+  const devReviewerId = "00000000-0000-0000-0000-000000000001";
+  const assigned = await testSql`
+    SELECT bp.id
+    FROM review_assignments ra
+    JOIN business_processes bp ON bp.operational_capability_id = ra.oc_id
+    WHERE ra.reviewer_id = ${devReviewerId}
+      AND bp.deleted_at IS NULL
+    LIMIT 1
   `;
-  const row = bps[0];
-  if (!row) throw new Error("No BPs — run make seed");
-  testBpId = row.id as string;
+  if (assigned[0]) {
+    testBpId = assigned[0].id as string;
+  } else {
+    const bps = await testSql`
+      SELECT id, operational_capability_id AS oc_id
+      FROM business_processes WHERE deleted_at IS NULL LIMIT 1
+    `;
+    const row = bps[0];
+    if (!row) throw new Error("No BPs — run make seed");
+    testBpId = row.id as string;
+    await testSql`
+      INSERT INTO review_assignments (oc_id, reviewer_id, status)
+      VALUES (${row.oc_id as string}, ${devReviewerId}, 'not_started')
+      ON CONFLICT (oc_id, reviewer_id) DO NOTHING
+    `;
+  }
 
   // Reset to clean state
   await testSql`

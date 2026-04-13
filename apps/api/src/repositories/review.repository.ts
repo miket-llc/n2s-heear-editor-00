@@ -210,6 +210,88 @@ export async function getReviewSummary(ocId: string): Promise<{
   };
 }
 
+export async function getOwningOcId(
+  entityType: string,
+  entityId: string,
+): Promise<string | null> {
+  if (entityType === "operational_capability") return entityId;
+
+  let query;
+  if (entityType === "business_process") {
+    query = sql`
+      SELECT operational_capability_id AS oc_id
+      FROM business_processes
+      WHERE id = ${entityId} AND deleted_at IS NULL
+    `;
+  } else if (entityType === "configuration_item") {
+    query = sql`
+      SELECT bp.operational_capability_id AS oc_id
+      FROM configuration_items ci
+      JOIN business_processes bp ON bp.id = ci.business_process_id
+      WHERE ci.id = ${entityId} AND ci.deleted_at IS NULL AND bp.deleted_at IS NULL
+    `;
+  } else if (entityType === "delivery_readiness_checkpoint") {
+    query = sql`
+      SELECT bp.operational_capability_id AS oc_id
+      FROM delivery_readiness_checkpoints drc
+      JOIN business_processes bp ON bp.id = drc.business_process_id
+      WHERE drc.id = ${entityId} AND drc.deleted_at IS NULL AND bp.deleted_at IS NULL
+    `;
+  } else {
+    return null;
+  }
+
+  const rows = await db.execute(query);
+  if (rows.length === 0) return null;
+  return (rows[0] as { oc_id: string }).oc_id;
+}
+
+export interface ReviewHistoryRow {
+  id: string;
+  user_id: string | null;
+  display_name: string | null;
+  operation: string;
+  field_name: string;
+  old_state: string | null;
+  new_state: string | null;
+  flag_note: string | null;
+  created_at: string;
+}
+
+export async function getReviewHistory(params: {
+  entityType: string;
+  entityId: string;
+  fieldName?: string;
+  limit: number;
+  offset: number;
+}): Promise<ReviewHistoryRow[]> {
+  const fieldFilter = params.fieldName
+    ? sql`AND cr.field_name = ${params.fieldName}`
+    : sql``;
+  const rows = await db.execute(sql`
+    SELECT
+      al.id,
+      al.user_id,
+      u.display_name,
+      al.operation,
+      cr.field_name,
+      al.old_values->>'state' AS old_state,
+      al.new_values->>'state' AS new_state,
+      al.new_values->>'flag_note' AS flag_note,
+      al.created_at
+    FROM audit_log al
+    JOIN content_reviews cr ON cr.id = al.entity_id
+    LEFT JOIN users u ON u.id = al.user_id
+    WHERE al.entity_type = 'content_review'
+      AND cr.entity_type = ${params.entityType}
+      AND cr.entity_id = ${params.entityId}
+      ${fieldFilter}
+    ORDER BY al.created_at DESC
+    LIMIT ${params.limit} OFFSET ${params.offset}
+  `);
+  return rows as unknown as ReviewHistoryRow[];
+}
+
 export async function writeAuditLog(params: {
   userId: string;
   entityType: string;

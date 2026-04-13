@@ -15,6 +15,7 @@ import type {
   LogoutResponse,
   MeResponse,
   ReviewAssignment,
+  ReviewHistoryResponse,
   UserListResponse,
 } from "@heear/shared";
 
@@ -429,6 +430,28 @@ function rollbackReviewCaches(
   for (const [key, data] of snapshots) {
     queryClient.setQueryData(key, data);
   }
+}
+
+/**
+ * R-06 identity trail — audit log for a reviewable entity's field changes.
+ * Invalidated by the same `["review"]` key that mutation hooks touch, so
+ * bless/flag/resolve actions refresh the trail without extra plumbing.
+ */
+export function useReviewHistory(
+  entityType: string | null | undefined,
+  entityId: string | null | undefined,
+  fieldName?: string | null,
+) {
+  const qs = fieldName ? `?field_name=${encodeURIComponent(fieldName)}` : "";
+  return useQuery<ReviewHistoryResponse>({
+    queryKey: ["review", "history", entityType, entityId, fieldName ?? null],
+    queryFn: () =>
+      apiFetch(
+        `/reviews/${encodeURIComponent(entityType ?? "")}/${encodeURIComponent(entityId ?? "")}/history${qs}`,
+      ),
+    enabled: !!entityType && !!entityId,
+    staleTime: 30 * 1000,
+  });
 }
 
 export function useSetReviewState() {

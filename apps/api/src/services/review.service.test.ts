@@ -47,6 +47,7 @@ describe("review.service", () => {
       fieldName: "description",
       state: "confirmed",
       reviewerId: REVIEWER_ID,
+      role: "admin",
     });
 
     expect(review.state).toBe("confirmed");
@@ -70,6 +71,7 @@ describe("review.service", () => {
       fieldName: "description",
       flagNote: "Process description is outdated.",
       reviewerId: REVIEWER_ID,
+      role: "admin",
     });
 
     expect(review.state).toBe("flagged");
@@ -93,6 +95,7 @@ describe("review.service", () => {
       fieldName: "description",
       flagNote: "Wrong info.",
       reviewerId: REVIEWER_ID,
+      role: "admin",
     });
 
     const review = await resolveFlag({
@@ -100,6 +103,7 @@ describe("review.service", () => {
       entityId: testBpId,
       fieldName: "description",
       reviewerId: REVIEWER_ID,
+      role: "admin",
     });
 
     expect(review).not.toBeNull();

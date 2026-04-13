@@ -31,3 +31,24 @@ export type SetReviewState = z.infer<typeof SetReviewStateSchema>;
 // Review-assignment schemas live in ./assignments.ts (R-03). The previous
 // stubs that lived here had no consumers and were superseded by the
 // expanded R-03 contract.
+
+// --- Review History (R-06 Identity Trail) ---
+export const ReviewHistoryEntrySchema = z.object({
+  id: z.string().uuid(),
+  user_id: z.string().uuid().nullable(),
+  display_name: z.string().nullable(),
+  operation: z.string(),
+  field_name: z.string(),
+  old_state: z.string().nullable(),
+  new_state: z.string().nullable(),
+  flag_note: z.string().nullable(),
+  created_at: z.string(),
+});
+export type ReviewHistoryEntry = z.infer<typeof ReviewHistoryEntrySchema>;
+
+export const ReviewHistoryResponseSchema = z.object({
+  entries: z.array(ReviewHistoryEntrySchema),
+  limit: z.number().int().nonnegative(),
+  offset: z.number().int().nonnegative(),
+});
+export type ReviewHistoryResponse = z.infer<typeof ReviewHistoryResponseSchema>;

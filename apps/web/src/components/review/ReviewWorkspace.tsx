@@ -26,6 +26,7 @@ import {
   type ReviewKeyAction,
 } from "../../lib/use-review-workspace-keys";
 import { ReviewQueue } from "./ReviewQueue";
+import { ReviewHistory } from "./ReviewHistory";
 import { ReviewWorkspaceBar } from "./ReviewWorkspaceBar";
 import {
   ReviewSuccessToast,
@@ -524,6 +525,24 @@ export function ReviewWorkspace() {
           )}
         </ErrorBoundary>
       </main>
+
+      <aside
+        className="review-workspace-history-pane"
+        aria-label="Field activity history"
+      >
+        <ErrorBoundary fallbackLabel="History failed to load">
+          <ReviewHistory
+            entityType={currentField?.entity_type ?? null}
+            entityId={currentField?.entity_id ?? null}
+            fieldName={currentField?.field_name ?? null}
+            fieldLabel={
+              currentField
+                ? `${currentField.bp_title} \u00B7 ${currentField.label}`
+                : null
+            }
+          />
+        </ErrorBoundary>
+      </aside>
 
       {ocId && (
         <ReviewWorkspaceBar
