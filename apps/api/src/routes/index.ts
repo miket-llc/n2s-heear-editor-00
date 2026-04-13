@@ -17,6 +17,7 @@ import { testCasesRoutes } from "./test-cases.js";
 import { healRoutes } from "./heal.js";
 import { assignmentsRoutes } from "./assignments.js";
 import { auditLogRoutes } from "./audit-log.js";
+import { v1HierarchyRoutes } from "./v1/hierarchy.js";
 
 export async function registerRoutes(app: FastifyInstance): Promise<void> {
   await app.register(healthRoutes, { prefix: "/api" });
@@ -37,4 +38,7 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
   await app.register(healRoutes, { prefix: "/api" });
   await app.register(assignmentsRoutes, { prefix: "/api" });
   await app.register(auditLogRoutes, { prefix: "/api" });
+
+  // W4-04 downstream read API: separate namespace, API-key auth, rate limited.
+  await app.register(v1HierarchyRoutes, { prefix: "/api/v1" });
 }

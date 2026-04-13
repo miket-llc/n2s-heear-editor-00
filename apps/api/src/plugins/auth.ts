@@ -87,6 +87,13 @@ export async function registerAuth(
         return;
       }
 
+      // W4-04: the /api/v1/ namespace authenticates with an API key, not a
+      // session. Let those requests through; per-route preHandlers (e.g.
+      // requireApiKey) enforce the key check before the handler runs.
+      if (url.startsWith("/api/v1/")) {
+        return;
+      }
+
       const user = readSessionUser(request);
       if (!user) {
         await reply.code(401).send({ error: "Authentication required" });
