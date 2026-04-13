@@ -3,6 +3,7 @@ import { useVsDocument } from "../lib/hooks";
 import { ChildrenList } from "./ChildrenList";
 import { ReferencesSection } from "./ReferencesSection";
 import { DocumentationTab } from "./DocumentationTab";
+import { HistoryTab } from "./HistoryTab";
 import { DiagramsTab } from "./DiagramsTab";
 
 interface Props {
@@ -11,7 +12,7 @@ interface Props {
 
 export function ValueStreamDoc({ id }: Props) {
   const { data: doc, isLoading, error } = useVsDocument(id);
-  const [bottomTab, setBottomTab] = useState<"docs" | "diagrams" | null>(null);
+  const [bottomTab, setBottomTab] = useState<"docs" | "diagrams" | "history" | null>(null);
 
   if (isLoading) {
     return <div className="editor-empty"><div className="editor-empty-hint">Loading...</div></div>;
@@ -53,14 +54,14 @@ export function ValueStreamDoc({ id }: Props) {
 
       <div className="doc-bottom-tabs">
         <div className="doc-bottom-tab-bar">
-          {(["docs", "diagrams"] as const).map((tab) => (
+          {(["docs", "diagrams", "history"] as const).map((tab) => (
             <button
               key={tab}
               type="button"
               className={`doc-bottom-tab${bottomTab === tab ? " active" : ""}`}
               onClick={() => setBottomTab(bottomTab === tab ? null : tab)}
             >
-              {tab === "docs" ? "Documentation" : "Diagrams"}
+              {tab === "docs" ? "Documentation" : tab === "diagrams" ? "Diagrams" : "History"}
             </button>
           ))}
         </div>
@@ -69,6 +70,9 @@ export function ValueStreamDoc({ id }: Props) {
         )}
         {bottomTab === "diagrams" && (
           <DiagramsTab entityType="value_stream" entityId={doc.id} />
+        )}
+        {bottomTab === "history" && (
+          <HistoryTab entityType="value_stream" entityId={doc.id} />
         )}
       </div>
     </div>

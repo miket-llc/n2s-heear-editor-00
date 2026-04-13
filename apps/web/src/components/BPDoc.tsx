@@ -11,12 +11,13 @@ import { DocumentationTab } from "./DocumentationTab";
 import { UserStoriesTab } from "./UserStoriesTab";
 import { DiagramsTab } from "./DiagramsTab";
 import { TestCasesTab } from "./TestCasesTab";
+import { HistoryTab } from "./HistoryTab";
 
 interface Props {
   id: string;
 }
 
-type BpBottomTab = "docs" | "stories" | "diagrams" | "test-cases" | null;
+type BpBottomTab = "docs" | "stories" | "diagrams" | "test-cases" | "history" | null;
 
 export function BPDoc({ id }: Props) {
   const { data: doc, isLoading, error } = useBpDocument(id);
@@ -138,14 +139,22 @@ export function BPDoc({ id }: Props) {
       {/* Bottom tabs: Documentation, Stories, Diagrams, Test Cases */}
       <div className="doc-bottom-tabs">
         <div className="doc-bottom-tab-bar">
-          {(["docs", "stories", "diagrams", "test-cases"] as const).map((tab) => (
+          {(["docs", "stories", "diagrams", "test-cases", "history"] as const).map((tab) => (
             <button
               key={tab}
               type="button"
               className={`doc-bottom-tab${bottomTab === tab ? " active" : ""}`}
               onClick={() => setBottomTab(bottomTab === tab ? null : tab)}
             >
-              {tab === "docs" ? "Documentation" : tab === "stories" ? "Stories" : tab === "diagrams" ? "Diagrams" : "Test Cases"}
+              {tab === "docs"
+                ? "Documentation"
+                : tab === "stories"
+                  ? "Stories"
+                  : tab === "diagrams"
+                    ? "Diagrams"
+                    : tab === "test-cases"
+                      ? "Test Cases"
+                      : "History"}
             </button>
           ))}
         </div>
@@ -160,6 +169,9 @@ export function BPDoc({ id }: Props) {
         )}
         {bottomTab === "test-cases" && (
           <TestCasesTab bpId={doc.id} />
+        )}
+        {bottomTab === "history" && (
+          <HistoryTab entityType="business_process" entityId={doc.id} />
         )}
       </div>
     </div>

@@ -1689,3 +1689,56 @@ export function useReparentNode() {
     onSuccess: () => invalidateHierarchyCaches(queryClient),
   });
 }
+
+// --- Audit log (W4-02) ---
+
+export interface AuditFieldDiff {
+  field: string;
+  old: unknown;
+  new: unknown;
+}
+
+export interface AuditEntry {
+  id: string;
+  user_id: string | null;
+  user_display_name: string | null;
+  user_email: string | null;
+  entity_type: string;
+  entity_id: string;
+  operation: "INSERT" | "UPDATE" | "DELETE";
+  changes: AuditFieldDiff[];
+  old_values: Record<string, unknown> | null;
+  new_values: Record<string, unknown> | null;
+  created_at: string;
+}
+
+export interface AuditLogResponse {
+  entries: AuditEntry[];
+  total: number;
+  limit: number;
+  offset: number;
+}
+
+export interface AuditLogQuery {
+  entityType?: string;
+  entityId?: string;
+  userId?: string;
+  operation?: "INSERT" | "UPDATE" | "DELETE";
+  from?: string;
+  to?: string;
+  limit?: number;
+  offset?: number;
+}
+
+export function useAuditLog(params: AuditLogQuery, enabled = true) {
+  const qs = new URLSearchParams();
+  for (const [k, v] of Object.entries(params)) {
+    if (v !== undefined && v !== null && v !== "") qs.set(k, String(v));
+  }
+  const query = qs.toString();
+  return useQuery<AuditLogResponse>({
+    queryKey: ["audit-log", params],
+    queryFn: () => apiFetch(`/audit-log${query ? `?${query}` : ""}`),
+    enabled,
+  });
+}

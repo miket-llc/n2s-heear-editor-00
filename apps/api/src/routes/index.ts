@@ -16,6 +16,7 @@ import { storiesRoutes } from "./stories.js";
 import { testCasesRoutes } from "./test-cases.js";
 import { healRoutes } from "./heal.js";
 import { assignmentsRoutes } from "./assignments.js";
+import { auditLogRoutes } from "./audit-log.js";
 
 export async function registerRoutes(app: FastifyInstance): Promise<void> {
   await app.register(healthRoutes, { prefix: "/api" });
@@ -35,4 +36,5 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
   await app.register(testCasesRoutes, { prefix: "/api" });
   await app.register(healRoutes, { prefix: "/api" });
   await app.register(assignmentsRoutes, { prefix: "/api" });
+  await app.register(auditLogRoutes, { prefix: "/api" });
 }

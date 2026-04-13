@@ -13,6 +13,7 @@ import { AiGenerateButton } from "./AiGenerateButton";
 import { DocumentationTab } from "./DocumentationTab";
 import { UserStoriesTab } from "./UserStoriesTab";
 import { DiagramsTab } from "./DiagramsTab";
+import { HistoryTab } from "./HistoryTab";
 import { AddNodeRow } from "./AddNodeRow";
 import { DeleteNodeButton } from "./DeleteNodeButton";
 
@@ -157,7 +158,7 @@ export function OcDoc({ detail, forceExpandedBpIds, focusedField }: OcDocProps) 
   const [titleValue, setTitleValue] = useState(detail.title);
   const [localTitle, setLocalTitle] = useState(detail.title);
   const [expandedBps, setExpandedBps] = useState<Set<string>>(new Set());
-  const [bottomTab, setBottomTab] = useState<"region" | "docs" | "stories" | "diagrams" | null>(null);
+  const [bottomTab, setBottomTab] = useState<"region" | "docs" | "stories" | "diagrams" | "history" | null>(null);
   const titleInputRef = useRef<HTMLInputElement>(null);
   const updateContent = useUpdateContent();
   const setSelectedNode = useAppStore((s) => s.setSelectedNode);
@@ -509,14 +510,22 @@ export function OcDoc({ detail, forceExpandedBpIds, focusedField }: OcDocProps) 
       {/* Bottom tabs: Region, Documentation, Stories, Diagrams */}
       <div id="section-docs" className="doc-bottom-tabs">
         <div className="doc-bottom-tab-bar">
-          {(["region", "docs", "stories", "diagrams"] as const).map((tab) => (
+          {(["region", "docs", "stories", "diagrams", "history"] as const).map((tab) => (
             <button
               key={tab}
               type="button"
               className={`doc-bottom-tab${bottomTab === tab ? " active" : ""}`}
               onClick={() => setBottomTab(bottomTab === tab ? null : tab)}
             >
-              {tab === "region" ? "Region" : tab === "docs" ? "Documentation" : tab === "stories" ? "Stories" : "Diagrams"}
+              {tab === "region"
+                ? "Region"
+                : tab === "docs"
+                  ? "Documentation"
+                  : tab === "stories"
+                    ? "Stories"
+                    : tab === "diagrams"
+                      ? "Diagrams"
+                      : "History"}
             </button>
           ))}
         </div>
@@ -536,6 +545,9 @@ export function OcDoc({ detail, forceExpandedBpIds, focusedField }: OcDocProps) 
         )}
         {bottomTab === "diagrams" && (
           <DiagramsTab entityType="operational_capability" entityId={detail.id} />
+        )}
+        {bottomTab === "history" && (
+          <HistoryTab entityType="operational_capability" entityId={detail.id} />
         )}
       </div>
     </div>
