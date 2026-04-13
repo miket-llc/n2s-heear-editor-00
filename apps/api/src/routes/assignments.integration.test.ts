@@ -6,6 +6,11 @@ import postgres from "postgres";
 import { registerPlugins } from "../plugins/index.js";
 import { registerRoutes } from "./index.js";
 import { seedUsers } from "../seed/users.js";
+import {
+  seedDisjointAssignments,
+  clearDisjointAssignments,
+  type DisjointFixtures,
+} from "../test-utils/seed-disjoint.js";
 
 /**
  * R-03 acceptance tests — assignment API.
@@ -366,5 +371,81 @@ describe("Impersonation read — GET /api/assignments/me", () => {
       (a: { oc_id: string }) => a.oc_id,
     );
     expect(ocIds).toContain(ocId);
+  });
+});
+
+// ─── R-07 cross-surface coverage ─────────────────────────────────────────
+// These tests exercise the same reviewer-boundary guard but viewed from
+// the review API layer, using the shared seedDisjointAssignments helper
+// so both files drive fixtures identically.
+describe("R-07 assignment boundary on review mutations", () => {
+  let fx: DisjointFixtures;
+
+  beforeEach(async () => {
+    fx = await seedDisjointAssignments(testSql, REVIEWER_A_ID, REVIEWER_B_ID);
+  });
+
+  afterAll(async () => {
+    if (fx) {
+      await clearDisjointAssignments(testSql, [fx.ocA, fx.ocB]);
+    }
+  });
+
+  it("Reviewer B cannot bless a field on Reviewer A's OC (403)", async () => {
+    const bAgent = supertest.agent(app.server);
+    await bAgent
+      .post("/api/auth/login")
+      .send({ email: "m.okonkwo@ellucian.dev" });
+    const res = await bAgent.put("/api/review/state").send({
+      entity_type: "business_process",
+      entity_id: fx.bpA,
+      field_name: "description",
+      state: "confirmed",
+    });
+    expect(res.status).toBe(403);
+  });
+
+  it("Reviewer A's /review/queue excludes OCs assigned only to B", async () => {
+    const aAgent = supertest.agent(app.server);
+    await aAgent.post("/api/auth/login").send({ email: REVIEWER_A_EMAIL });
+    const res = await aAgent.get("/api/review/queue");
+    const allIds = [
+      ...res.body.flagged,
+      ...res.body.in_progress,
+      ...res.body.not_started,
+      ...res.body.complete,
+    ].map((o: { id: string }) => o.id);
+    expect(allIds).toContain(fx.ocA);
+    expect(allIds).not.toContain(fx.ocB);
+  });
+
+  it("admin bypasses the guard and can bless any reviewer's OC", async () => {
+    const adminAgent = supertest.agent(app.server);
+    await adminAgent.post("/api/auth/login").send({ email: ADMIN_EMAIL });
+    const res = await adminAgent.put("/api/review/state").send({
+      entity_type: "business_process",
+      entity_id: fx.bpB,
+      field_name: "description",
+      state: "confirmed",
+    });
+    expect(res.status).toBe(200);
+    expect(res.body.review.state).toBe("confirmed");
+  });
+
+  it("admin impersonating Reviewer A cannot mutate (read-only guard)", async () => {
+    const adminAgent = supertest.agent(app.server);
+    await adminAgent.post("/api/auth/login").send({ email: ADMIN_EMAIL });
+    await adminAgent
+      .post("/api/auth/impersonate")
+      .send({ user_id: REVIEWER_A_ID });
+
+    const res = await adminAgent.put("/api/review/state").send({
+      entity_type: "business_process",
+      entity_id: fx.bpA,
+      field_name: "description",
+      state: "confirmed",
+    });
+    expect(res.status).toBe(403);
+    expect(res.body.error).toBe("Read-only while impersonating");
   });
 });

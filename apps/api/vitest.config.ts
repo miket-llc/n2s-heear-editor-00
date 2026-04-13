@@ -18,5 +18,11 @@ export default defineConfig({
       DEV_LOGIN_ENABLED: "true",
       NODE_ENV: "test",
     },
+    // R-07: the review and assignments integration tests both mutate
+    // review_assignments against the shared dev DB. With the default
+    // file-level parallelism their beforeEach cleanup hooks race and
+    // delete each other's fixtures mid-test. Serialize files to keep
+    // the suite deterministic; within-file ordering is already serial.
+    fileParallelism: false,
   },
 });

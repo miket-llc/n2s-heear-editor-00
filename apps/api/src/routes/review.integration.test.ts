@@ -1,10 +1,16 @@
-import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { describe, it, expect, beforeAll, afterAll, beforeEach } from "vitest";
 import Fastify from "fastify";
 import type { FastifyInstance } from "fastify";
 import supertest from "supertest";
 import postgres from "postgres";
 import { registerPlugins } from "../plugins/index.js";
 import { registerRoutes } from "./index.js";
+import { seedUsers } from "../seed/users.js";
+import {
+  seedDisjointAssignments,
+  clearDisjointAssignments,
+  type DisjointFixtures,
+} from "../test-utils/seed-disjoint.js";
 
 let app: FastifyInstance;
 let testBpId: string;
@@ -186,5 +192,177 @@ describe("review integration tests", () => {
     expect(res.body).toHaveProperty("total");
     expect(res.body.total).toBeGreaterThan(0);
     expect(res.body.confirmed + res.body.flagged + res.body.unreviewed).toBe(res.body.total);
+  });
+});
+
+/**
+ * R-07 — review authorization acceptance tests.
+ *
+ * Runs against a second Fastify instance with authBypass: false so the real
+ * session login path + R-06 assignment guard both fire. Reviewer A gets OC_A,
+ * Reviewer B gets OC_B, and every mutation on the other's OC must be 403.
+ * Admin must succeed on either.
+ */
+describe("R-07 review authorization", () => {
+  const REVIEWER_A_EMAIL = "j.rodriguez@ellucian.dev";
+  const REVIEWER_A_ID = "00000000-0000-0000-0000-000000000001";
+  const REVIEWER_B_EMAIL = "m.okonkwo@ellucian.dev";
+  const REVIEWER_B_ID = "00000000-0000-0000-0000-000000000002";
+  const ADMIN_EMAIL = "admin@ellucian.dev";
+
+  let authzApp: FastifyInstance;
+  let authzSql: ReturnType<typeof postgres>;
+  let fx: DisjointFixtures;
+
+  beforeAll(async () => {
+    const dbUrl =
+      process.env["DATABASE_URL"] ??
+      "postgresql://heear:heear@localhost:5432/heear_editor";
+    authzSql = postgres(dbUrl);
+    await seedUsers(authzSql);
+
+    authzApp = Fastify({ logger: false });
+    await registerPlugins(authzApp, { authBypass: false });
+    await registerRoutes(authzApp);
+    await authzApp.ready();
+  });
+
+  afterAll(async () => {
+    if (fx) {
+      await clearDisjointAssignments(authzSql, [fx.ocA, fx.ocB]);
+    }
+    await authzApp.close();
+    await authzSql.end();
+  });
+
+  beforeEach(async () => {
+    fx = await seedDisjointAssignments(
+      authzSql,
+      REVIEWER_A_ID,
+      REVIEWER_B_ID,
+    );
+  });
+
+  it("Reviewer A PUT /review/state on B's BP → 403", async () => {
+    const agent = supertest.agent(authzApp.server);
+    await agent.post("/api/auth/login").send({ email: REVIEWER_A_EMAIL });
+    const res = await agent.put("/api/review/state").send({
+      entity_type: "business_process",
+      entity_id: fx.bpB,
+      field_name: "description",
+      state: "confirmed",
+    });
+    expect(res.status).toBe(403);
+    expect(res.body.error).toMatch(/not assigned/i);
+  });
+
+  it("Reviewer A PUT /review/flag on B's BP → 403", async () => {
+    const agent = supertest.agent(authzApp.server);
+    await agent.post("/api/auth/login").send({ email: REVIEWER_A_EMAIL });
+    const res = await agent.put("/api/review/flag").send({
+      entity_type: "business_process",
+      entity_id: fx.bpB,
+      field_name: "description",
+      flag_note: "nope",
+    });
+    expect(res.status).toBe(403);
+    expect(res.body.error).toMatch(/not assigned/i);
+  });
+
+  it("Reviewer A DELETE /review/flag on B's BP → 403", async () => {
+    const agent = supertest.agent(authzApp.server);
+    await agent.post("/api/auth/login").send({ email: REVIEWER_A_EMAIL });
+    const res = await agent.delete("/api/review/flag").send({
+      entity_type: "business_process",
+      entity_id: fx.bpB,
+      field_name: "description",
+    });
+    expect(res.status).toBe(403);
+  });
+
+  it("GET /review/queue returns only the caller's assigned OCs", async () => {
+    const aAgent = supertest.agent(authzApp.server);
+    await aAgent.post("/api/auth/login").send({ email: REVIEWER_A_EMAIL });
+    const aRes = await aAgent.get("/api/review/queue");
+    expect(aRes.status).toBe(200);
+
+    const allA = [
+      ...aRes.body.flagged,
+      ...aRes.body.in_progress,
+      ...aRes.body.not_started,
+      ...aRes.body.complete,
+    ].map((o: { id: string }) => o.id);
+    expect(allA).toContain(fx.ocA);
+    expect(allA).not.toContain(fx.ocB);
+
+    const bAgent = supertest.agent(authzApp.server);
+    await bAgent.post("/api/auth/login").send({ email: REVIEWER_B_EMAIL });
+    const bRes = await bAgent.get("/api/review/queue");
+    const allB = [
+      ...bRes.body.flagged,
+      ...bRes.body.in_progress,
+      ...bRes.body.not_started,
+      ...bRes.body.complete,
+    ].map((o: { id: string }) => o.id);
+    expect(allB).toContain(fx.ocB);
+    expect(allB).not.toContain(fx.ocA);
+  });
+
+  it("admin can bless any field regardless of assignment", async () => {
+    const adminAgent = supertest.agent(authzApp.server);
+    await adminAgent.post("/api/auth/login").send({ email: ADMIN_EMAIL });
+    const res = await adminAgent.put("/api/review/state").send({
+      entity_type: "business_process",
+      entity_id: fx.bpB,
+      field_name: "description",
+      state: "confirmed",
+    });
+    expect(res.status).toBe(200);
+    expect(res.body.review.state).toBe("confirmed");
+  });
+
+  it("admin can bless CI and DRC regardless of assignment", async () => {
+    const adminAgent = supertest.agent(authzApp.server);
+    await adminAgent.post("/api/auth/login").send({ email: ADMIN_EMAIL });
+
+    const ci = await adminAgent.put("/api/review/state").send({
+      entity_type: "configuration_item",
+      entity_id: fx.ciA,
+      field_name: "configuration_object",
+      state: "confirmed",
+    });
+    expect(ci.status).toBe(200);
+
+    const drc = await adminAgent.put("/api/review/state").send({
+      entity_type: "delivery_readiness_checkpoint",
+      entity_id: fx.drcA,
+      field_name: "checkpoint_question",
+      state: "confirmed",
+    });
+    expect(drc.status).toBe(200);
+  });
+
+  it("GET /reviews/:type/:id/history returns entries after mutations", async () => {
+    const adminAgent = supertest.agent(authzApp.server);
+    await adminAgent.post("/api/auth/login").send({ email: ADMIN_EMAIL });
+    await adminAgent.put("/api/review/state").send({
+      entity_type: "business_process",
+      entity_id: fx.bpA,
+      field_name: "description",
+      state: "confirmed",
+    });
+
+    const aAgent = supertest.agent(authzApp.server);
+    await aAgent.post("/api/auth/login").send({ email: REVIEWER_A_EMAIL });
+    const res = await aAgent.get(
+      `/api/reviews/business_process/${fx.bpA}/history`,
+    );
+    expect(res.status).toBe(200);
+    expect(Array.isArray(res.body.entries)).toBe(true);
+    expect(res.body.entries.length).toBeGreaterThan(0);
+    const first = res.body.entries[0];
+    expect(first.field_name).toBe("description");
+    expect(first.new_state).toBe("confirmed");
+    expect(first.display_name).toBe("HEEAR Admin");
   });
 });
