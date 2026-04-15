@@ -45,7 +45,7 @@ export function LoginPage() {
       <div className="login-card">
         <div className="login-header">
           <div className="login-brand">Ellucian</div>
-          <div className="login-title">HEEAR Editor</div>
+          <div className="login-title">Consulting Toolkit</div>
           <div className="login-subtitle">Choose a profile to sign in</div>
         </div>
 

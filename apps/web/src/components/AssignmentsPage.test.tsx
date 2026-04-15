@@ -37,7 +37,7 @@ import { RequireAdmin } from "./RequireAdmin";
 const ADMIN = {
   id: "00000000-0000-0000-0000-000000000004",
   email: "admin@ellucian.dev",
-  display_name: "HEEAR Admin",
+  display_name: "Toolkit Admin",
   role: "admin" as const,
   created_at: "2024-01-01T00:00:00.000Z",
   updated_at: "2024-01-01T00:00:00.000Z",
@@ -370,7 +370,7 @@ describe("AssignmentsPage", () => {
       "Dr. Janet Rodriguez",
       "Marcus Okonkwo",
     ]);
-    expect(optionTexts).not.toContain("HEEAR Admin");
+    expect(optionTexts).not.toContain("Toolkit Admin");
   });
 
   it("opens the bulk-assign modal, submits, and shows the result panel", async () => {

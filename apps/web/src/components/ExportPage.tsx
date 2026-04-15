@@ -48,7 +48,7 @@ export function ExportPage() {
     <div className="app-shell">
       <div className="topbar">
         <div className="topbar-logo">
-          HEEAR <span className="topbar-logo-dim">Editor</span>
+          Consulting Toolkit <span className="topbar-logo-dim">Editor</span>
         </div>
         <div className="breadcrumb">
           <Link to="/queue" className="breadcrumb-item breadcrumb-btn">Queue</Link>
@@ -60,7 +60,7 @@ export function ExportPage() {
 
       <main className="editor-panel" style={{ flex: 1 }}>
         <div className="export-page">
-          <h1 className="import-title">Export HEEAR Workbook</h1>
+          <h1 className="import-title">Export Workbook</h1>
 
           {/* Scope selector */}
           <div className="export-section">

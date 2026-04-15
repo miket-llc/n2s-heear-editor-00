@@ -234,16 +234,6 @@ export function ContentBlock({
             {saveStatus === "saved" && <span className="save-indicator saved">Saved</span>}
           </span>
           <span className={`state-chip ${state}`} aria-label={`Review state: ${state}`}>{state}</span>
-          {!isEditing && (
-            <button
-              type="button"
-              className="edit-pencil"
-              onClick={handleStartEdit}
-              aria-label={`Edit ${label}`}
-            >
-              &#x270E;
-            </button>
-          )}
           <div className="state-actions">
             {state === "unreviewed" && (
               <>
@@ -308,10 +298,34 @@ export function ContentBlock({
           </div>
         </div>
       ) : (
-        <div
-          className="md-rendered"
-          dangerouslySetInnerHTML={{ __html: displayHtml }}
-        />
+        // Click anywhere in the rendered content to start editing —
+        // matches the Workflow Steps / CI title behavior. Clicks on
+        // rendered links, checkboxes, or anything else interactive
+        // inside the markdown short-circuit so they still work.
+        localContent ? (
+          // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions
+          <div
+            className="md-rendered md-rendered--editable"
+            onClick={(e) => {
+              const el = e.target as HTMLElement;
+              if (el.closest("a, button, input, textarea, select, label")) return;
+              handleStartEdit();
+            }}
+            title={`Click to edit ${label}`}
+            dangerouslySetInnerHTML={{ __html: displayHtml }}
+          />
+        ) : (
+          <button
+            type="button"
+            className="md-rendered md-rendered--editable md-rendered--empty"
+            onClick={handleStartEdit}
+            aria-label={`Click to edit ${label}`}
+          >
+            <span className="md-rendered-empty-hint">
+              Click to add {label.toLowerCase()}…
+            </span>
+          </button>
+        )
       )}
 
       {/* Flag input */}

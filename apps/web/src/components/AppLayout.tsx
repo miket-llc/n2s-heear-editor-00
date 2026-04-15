@@ -115,7 +115,7 @@ export function AppLayout() {
     // Empty state
     return (
       <div className="editor-empty">
-        <div className="editor-empty-title">Ellucian HEEAR</div>
+        <div className="editor-empty-title">Consulting Toolkit</div>
         <div className="editor-empty-hint">
           Select a capability from the navigator to begin reviewing.
         </div>

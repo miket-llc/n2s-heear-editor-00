@@ -1301,7 +1301,121 @@
   color: #ef4444;
 }
 
-/* ═══ Workflow Steps ═══ */
+/* ═══ Compact CI / DRC list (W5 feedback: parity with Workflow Steps) ═══ */
+.ci-section-header { align-items: center; }
+.ci-section-spacer { flex: 1; }
+.ci-sort-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+.ci-sort-label-text {
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-weight: 600;
+}
+.ci-sort-select {
+  font-size: 11px;
+  padding: 2px 6px;
+  background: var(--bg-elevated);
+  color: var(--text-secondary);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  cursor: pointer;
+}
+.ci-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.ci-list-item {
+  border-radius: 0 var(--radius-md) var(--radius-md) 0;
+  border-left: 3px solid transparent;
+  transition: background 0.1s, border-color 0.15s;
+}
+.ci-list-item.state-border-unreviewed { border-left-color: var(--text-ghost); }
+.ci-list-item.state-border-confirmed { border-left-color: var(--emerald); }
+.ci-list-item.state-border-flagged { border-left-color: var(--rose); }
+.ci-list-item.dragging { opacity: 0.6; }
+.ci-list-item.drag-over { border-top: 2px solid var(--accent); }
+.ci-list-item:hover { background: var(--bg-elevated); }
+.ci-list-item.expanded { background: var(--bg-elevated); }
+
+.ci-row-compact {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  min-height: 32px;
+}
+.ci-drag-handle {
+  cursor: grab;
+  color: var(--text-ghost);
+  font-size: 10px;
+  opacity: 0;
+  transition: opacity 0.15s;
+  -webkit-user-select: none;
+  user-select: none;
+  flex-shrink: 0;
+}
+.ci-list-item:hover .ci-drag-handle { opacity: 0.6; }
+.ci-drag-handle:hover { opacity: 1 !important; color: var(--text-secondary); }
+.ci-expand-toggle {
+  background: none;
+  border: none;
+  padding: 2px;
+  cursor: pointer;
+  color: var(--text-ghost);
+  display: inline-flex;
+  align-items: center;
+  transition: transform 0.15s, color 0.15s;
+  flex-shrink: 0;
+}
+.ci-expand-toggle:hover { color: var(--text-secondary); }
+.ci-expand-toggle.open { transform: rotate(90deg); color: var(--accent); }
+.ci-title-button {
+  background: none;
+  border: none;
+  padding: 0;
+  margin: 0;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 13px;
+  cursor: text;
+  text-align: left;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ci-title-button:hover { color: var(--accent); }
+.ci-title-input {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  padding: 2px 6px;
+  background: var(--bg-background);
+  color: var(--text-primary);
+  border: 1px solid var(--accent-border);
+  border-radius: 4px;
+  outline: none;
+  font-family: inherit;
+}
+.ci-row-detail {
+  padding: 8px 12px 12px 40px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ci-row-detail .content-block { margin-bottom: 0; }
+
+
 .workflow-steps-list {
   list-style: none;
   padding: 0;
@@ -2496,6 +2610,32 @@
 }
 .md-rendered {
   padding: 4px 0;
+}
+.md-rendered--editable {
+  cursor: text;
+  border-radius: var(--radius-sm);
+  padding: 6px 8px;
+  margin: -2px -8px;
+  transition: background 0.1s, box-shadow 0.15s;
+}
+.md-rendered--editable:hover {
+  background: var(--bg-elevated);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+.md-rendered--empty {
+  display: block;
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: 1px dashed var(--border);
+  cursor: text;
+  min-height: 36px;
+}
+.md-rendered--empty:hover { border-color: var(--accent-border); }
+.md-rendered-empty-hint {
+  color: var(--text-ghost);
+  font-size: 13px;
+  font-style: italic;
 }
 .md-rendered h2,
 .md-preview h2 {

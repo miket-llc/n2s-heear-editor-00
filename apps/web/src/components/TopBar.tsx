@@ -40,7 +40,7 @@ export function TopBar() {
       <div className="topbar-logo">
         Ellucian
         <span className="topbar-logo-sep">|</span>
-        <span className="topbar-logo-dim">HEEAR</span>
+        <span className="topbar-logo-dim">Consulting Toolkit</span>
       </div>
       <div className="topbar-spacer" />
       <nav className="topbar-nav" aria-label="Main navigation">

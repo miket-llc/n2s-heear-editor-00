@@ -39,7 +39,7 @@ export const SEED_USERS: SeedUser[] = [
   {
     id: "00000000-0000-0000-0000-000000000004",
     email: "admin@ellucian.dev",
-    display_name: "HEEAR Admin",
+    display_name: "Toolkit Admin",
     role: "admin",
   },
 ];

@@ -10,8 +10,8 @@ const ENTITY_TABLE_MAP: Record<string, string> = {
 
 const UPDATABLE_FIELDS: Record<string, string[]> = {
   business_process: ["description", "notes", "workflow_steps"],
-  configuration_item: ["notes", "configuration_object"],
-  delivery_readiness_checkpoint: ["checkpoint_question", "remediation_hint"],
+  configuration_item: ["title", "notes", "configuration_object", "display_order"],
+  delivery_readiness_checkpoint: ["title", "checkpoint_question", "remediation_hint", "display_order"],
   operational_capability: ["title", "description", "heear_v2_name", "product_team_name", "educause_name"],
 };
 

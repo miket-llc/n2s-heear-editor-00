@@ -401,6 +401,6 @@ describe("R-07 review authorization", () => {
     const first = res.body.entries[0];
     expect(first.field_name).toBe("description");
     expect(first.new_state).toBe("confirmed");
-    expect(first.display_name).toBe("HEEAR Admin");
+    expect(first.display_name).toBe("Toolkit Admin");
   });
 });

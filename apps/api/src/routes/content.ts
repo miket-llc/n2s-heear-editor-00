@@ -9,13 +9,17 @@ const BpUpdateBody = z.object({
 });
 
 const CiUpdateBody = z.object({
+  title: z.string().min(1).optional(),
   notes: z.string().nullable().optional(),
   configuration_object: z.string().nullable().optional(),
+  display_order: z.number().int().min(0).optional(),
 });
 
 const DrcUpdateBody = z.object({
+  title: z.string().min(1).optional(),
   checkpoint_question: z.string().nullable().optional(),
   remediation_hint: z.string().nullable().optional(),
+  display_order: z.number().int().min(0).optional(),
 });
 
 const OcUpdateBody = z.object({

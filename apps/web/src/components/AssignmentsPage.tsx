@@ -195,7 +195,7 @@ export function AssignmentsPage() {
     <div className="app-shell" data-testid="assignments-page">
       <div className="topbar">
         <div className="topbar-logo">
-          HEEAR <span className="topbar-logo-dim">Editor</span>
+          Consulting Toolkit <span className="topbar-logo-dim">Editor</span>
         </div>
         <div className="breadcrumb">
           <Link to="/queue" className="breadcrumb-item breadcrumb-btn">

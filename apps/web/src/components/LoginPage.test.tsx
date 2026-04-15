@@ -37,7 +37,7 @@ const SEED = [
   {
     id: "00000000-0000-0000-0000-000000000004",
     email: "admin@ellucian.dev",
-    display_name: "HEEAR Admin",
+    display_name: "Toolkit Admin",
     role: "admin",
     created_at: "2024-01-01T00:00:00.000Z",
     updated_at: "2024-01-01T00:00:00.000Z",
@@ -88,7 +88,7 @@ describe("LoginPage", () => {
     });
     expect(screen.getByText("Marcus Okonkwo")).toBeInTheDocument();
     expect(screen.getByText("Sara Lindqvist")).toBeInTheDocument();
-    expect(screen.getByText("HEEAR Admin")).toBeInTheDocument();
+    expect(screen.getByText("Toolkit Admin")).toBeInTheDocument();
   });
 
   it("clicking a card POSTs to /api/auth/login with the email", async () => {
